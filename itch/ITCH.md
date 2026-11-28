@@ -56,7 +56,8 @@ Le armi attaccano da sole: tu muovi Andrea, schivi e scegli i potenziamenti.
 - 5 personaggi, 14 armi con evoluzioni, 8 oggetti passivi e 8 Fusioni leggendarie
 - 6 animali compagni: topo, gatto, pipistrello, ragno, rana e gufo
 - Nemici élite con forziere, 5 boss e 3 mappe: Cantina, Giardino di notte, Cucina
-- 19 missioni, negozio con potenziamenti permanenti e bonus giornaliero
+- 8 livelli di Sfida dopo la vittoria e un potere speciale per ogni personaggio
+- 21 missioni, negozio con potenziamenti permanenti e bonus giornaliero
 - Si gioca con il dito sul telefono o con tastiera (WASD / frecce) sul computer
 - Italiano e inglese · funziona anche offline · i progressi restano sul tuo dispositivo
 
@@ -70,7 +71,8 @@ you move, dodge and pick upgrades.
 - 5 characters, 14 weapons with evolutions, 8 passive items and 8 legendary Fusions
 - 6 animal companions: mouse, cat, bat, spider, frog and owl
 - Elite enemies with chests, 5 bosses and 3 maps: Cellar, Garden at night, Kitchen
-- 19 missions, a shop with permanent upgrades and a daily bonus
+- 8 Challenge levels after you win and a special power for every character
+- 21 missions, a shop with permanent upgrades and a daily bonus
 - Touch controls on phones, keyboard (WASD / arrows) on computers
 - Italian and English (Menu → Options → Language) · works offline · progress is saved on your device
 

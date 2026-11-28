@@ -12,7 +12,9 @@ e funziona anche offline (il font è incluso nel file). Testi in italiano e in i
 - **6 animali compagni** (topo, gatto, pipistrello, ragno, rana, gufo) da adottare e allenare.
 - **Nemici:** 3 nuovi tipi (lumaca che sputa, fungo che esplode, melma che si divide), élite con forziere, 5 boss.
 - **3 mappe:** Cantina, Giardino di notte, Cucina.
-- **Negozio** con 10 potenziamenti permanenti, **19 missioni** con premi e sblocchi.
+- **Negozio** con 10 potenziamenti permanenti, **21 missioni** con premi e sblocchi.
+- **8 Sfide**: dopo ogni vittoria in Classica si sblocca un livello più difficile (con più formaggi).
+- **Poteri speciali**: ogni personaggio ha un potere con tempo di ricarica (pulsante giallo o barra spaziatrice).
 - Tutorial alla prima partita, menu Opzioni (volumi, vibrazione, qualità grafica, lingua).
 
 ## Pronto per l'app (Capacitor)
