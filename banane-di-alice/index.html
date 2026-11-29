@@ -85,6 +85,31 @@ canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 .board li span:last-child { font-weight: 800; }
 .board .empty { grid-template-columns: 1fr; color: var(--muted); }
 .board .empty::before { content: none; }
+.card.shop { max-width: 660px; }
+.purse { font-family: var(--display); font-weight: 800; font-size: 1.2rem; color: var(--ink) !important; }
+.purse strong { color: #b5480b; }
+.offers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.offer {
+  font-family: var(--body); font-weight: 600; font-size: .85rem; color: var(--ink);
+  background: #fff; border: 2px solid #e5d48a; border-radius: 14px; box-shadow: 0 4px 0 #e5d48a;
+  padding: 10px; display: grid; justify-items: center; gap: 3px; text-align: center; justify-self: stretch; min-width: 0;
+}
+.offer:hover:not(:disabled) { border-color: var(--banana); box-shadow: 0 4px 0 #c9a90e; filter: none; }
+.offer:disabled { cursor: not-allowed; opacity: .55; }
+.offer.bought { opacity: 1; border-color: #46ad5d; box-shadow: 0 4px 0 #2f8a4a; background: #eefbe9; }
+.offer canvas { width: 48px; height: 48px; }
+.offer strong { font-family: var(--display); font-size: 1.05rem; line-height: 1.1; }
+.offer .lv { font-size: .75rem; color: var(--muted); font-weight: 800; }
+.offer .desc { color: var(--muted); line-height: 1.3; }
+.offer .price { margin-top: 4px; font-family: var(--display); font-weight: 800; background: var(--banana); border-radius: 999px; padding: 2px 12px; }
+.offer.bought .price { background: #46ad5d; color: #fff; }
+.shoprow { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+button.ghost { background: transparent; box-shadow: none; border: 2px solid var(--ink); font-size: 1rem; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+.owned { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; font-size: .8rem; }
+.own-h { font-weight: 800; color: var(--muted); }
+.chip { background: rgba(35,24,15,.08); border-radius: 999px; padding: 2px 10px; font-weight: 700; }
+#e-sub { color: var(--ink); font-weight: 700; }
 .namerow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: center; }
 .namerow label { font-weight: 800; }
 .namerow input { font: inherit; font-weight: 700; padding: 7px 12px; border-radius: 999px; border: 2px solid #c9a90e; background: #fff; color: var(--ink); width: 10em; }
@@ -115,6 +140,9 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   .card h2 { font-size: 1.4rem; }
   .big { font-size: 2.2rem; }
   .card p { font-size: .85rem; }
+  .offers { grid-template-columns: 1fr; }
+  .offer { grid-template-columns: 48px 1fr; justify-items: start; text-align: left; column-gap: 10px; }
+  .offer canvas { grid-row: span 4; align-self: center; }
 }
 </style>
 </head>
@@ -135,9 +163,9 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
 
   <div class="hud" aria-live="off">
     <div class="stat hot"><b>Punti</b><output id="o-score">0</output></div>
-    <div class="stat"><b>Tempo</b><output id="o-time">60</output></div>
+    <div class="stat"><b>Tempo</b><output id="o-time">30</output></div>
     <div class="stat"><b>Serie</b><output id="o-combo">×1</output></div>
-    <div class="stat"><b>Record</b><output id="o-best">0</output></div>
+    <div class="stat"><b>Monete</b><output id="o-coins">0</output></div>
   </div>
 
   <div class="stage" id="stage">
@@ -146,8 +174,8 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     <div class="overlay" id="ov-start">
       <div class="card">
         <h2>Aiuta Alice a riempire il cesto!</h2>
-        <p>Tre livelli da 30 secondi: la piantagione, il mercato e la spiaggia. Più è lunga la banana, più punti vale: le nere valgono il doppio, quelle d'oro il triplo.</p>
-        <p>Prendi le bolle upgrade per allargare il cesto, correre più veloce o attirare le banane con la calamita. Attenta a noci di cocco, bucce e alla scimmia ladra!</p>
+        <p>Supera tre livelli raggiungendo l'obiettivo di punti: più è lunga la banana, più punti vale. Con le monete compri potenziamenti nella bottega.</p>
+        <p>Alla fine ti aspetta <strong>Tommaso Perla</strong>: vince chi raccoglie più banane!</p>
         <button id="btn-start" type="button">Gioca</button>
         <div id="board-start-wrap" hidden><h3>Classifica</h3><ol class="board" id="board-start"></ol></div>
       </div>
@@ -160,9 +188,24 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
       </div>
     </div>
 
+    <div class="overlay" id="ov-shop" hidden>
+      <div class="card shop">
+        <h2 id="s-title">Livello superato!</h2>
+        <p id="s-sub"></p>
+        <p class="purse">Monete: <strong id="s-coins">0</strong></p>
+        <div class="offers" id="s-offers"></div>
+        <div class="shoprow">
+          <button id="btn-reroll" type="button" class="ghost">Cambia offerte</button>
+          <button id="btn-next" type="button">Avanti</button>
+        </div>
+        <div class="owned" id="s-owned"></div>
+      </div>
+    </div>
+
     <div class="overlay" id="ov-end" hidden>
       <div class="card">
-        <h2>Tempo scaduto!</h2>
+        <h2 id="e-title">Tempo scaduto!</h2>
+        <p id="e-sub"></p>
         <div class="big" id="e-score">0</div>
         <p id="e-record" class="record" hidden>Nuovo record!</p>
         <dl class="facts">
@@ -172,7 +215,8 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
           <dt>Livello raggiunto</dt><dd id="e-level">1</dd>
           <dt>La più lunga</dt><dd id="e-long">–</dd>
           <dt>Serie migliore</dt><dd id="e-streak">0</dd>
-          <dt>Upgrade presi</dt><dd id="e-ups">0</dd>
+          <dt>Upgrade comprati</dt><dd id="e-ups">0</dd>
+          <dt id="e-boss-row" hidden>Sfida finale</dt><dd id="e-boss" hidden>–</dd>
         </dl>
         <form class="namerow" id="f-name" hidden>
           <label for="i-name">Sei in classifica! Nome:</label>
@@ -187,28 +231,28 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   </div>
 
   <div class="rules">
-    <div class="rule"><canvas id="r-yellow" width="108" height="72"></canvas><p><strong>Gialla</strong>: 1 punto per cm (12–30 cm).</p></div>
-    <div class="rule"><canvas id="r-black" width="108" height="72"></canvas><p><strong>Nera</strong>: più rara, 2 punti per cm.</p></div>
-    <div class="rule"><canvas id="r-gold" width="108" height="72"></canvas><p><strong>D'oro</strong>: rarissima, 3 punti per cm.</p></div>
-    <div class="rule"><canvas id="r-giant" width="108" height="72"></canvas><p><strong>Gigante</strong>: una per livello, 48 cm a 4 punti per cm.</p></div>
-    <div class="rule"><canvas id="r-coco" width="108" height="72"></canvas><p><strong>Cocco</strong>: Alice resta stordita 1 secondo.</p></div>
-    <div class="rule"><canvas id="r-peel" width="108" height="72"></canvas><p><strong>Buccia</strong>: resta a terra; se Alice ci corre sopra, scivola.</p></div>
-    <div class="rule"><canvas id="r-up" width="108" height="72"></canvas><p><strong>Bolle upgrade</strong>: cesto più largo (fino a 3 volte), scarpe veloci (2 volte), calamita per 8 secondi.</p></div>
-    <div class="rule"><canvas id="r-monkey" width="108" height="72"></canvas><p><strong>Scimmia</strong>: dal mercato in poi ruba l'ultima banana del cesto. Scappale!</p></div>
+    <div class="rule"><canvas id="r-yellow" width="108" height="72"></canvas><p><strong>Banane</strong>: gialla 1 punto per cm, nera 2 punti per cm.</p></div>
+    <div class="rule"><canvas id="r-gold" width="108" height="72"></canvas><p><strong>D'oro e gigante</strong>: d'oro 3 punti per cm; la gigante (una per livello) 4.</p></div>
+    <div class="rule"><canvas id="r-coco" width="108" height="72"></canvas><p><strong>Cocco</strong>: stordisce per 1 secondo.</p></div>
+    <div class="rule"><canvas id="r-peel" width="108" height="72"></canvas><p><strong>Buccia</strong>: se ci corri sopra, scivoli.</p></div>
+    <div class="rule"><canvas id="r-monkey" width="108" height="72"></canvas><p><strong>Scimmia</strong>: ruba l'ultima banana del cesto.</p></div>
+    <div class="rule"><canvas id="r-up" width="108" height="72"></canvas><p><strong>Bolle</strong>: aiuti che valgono per il livello in corso.</p></div>
+    <div class="rule"><canvas id="r-shop" width="108" height="72"></canvas><p><strong>Bottega</strong>: dopo ogni livello spendi le monete in 12 potenziamenti.</p></div>
+    <div class="rule"><canvas id="r-boss" width="108" height="72"></canvas><p><strong>Tommaso Perla</strong>: il boss finale. Raccogli più banane di lui!</p></div>
   </div>
-  <p class="keys">Muovi Alice con <kbd>←</kbd> <kbd>→</kbd> o <kbd>A</kbd> <kbd>D</kbd>, oppure trascina col dito o col mouse sul campo. <kbd>P</kbd> mette in pausa. Ogni 5 banane di fila il moltiplicatore sale (fino a ×3); una banana persa lo azzera.</p>
+  <p class="keys">Muovi Alice con <kbd>←</kbd> <kbd>→</kbd> o <kbd>A</kbd> <kbd>D</kbd>, oppure trascina col dito o col mouse sul campo. <kbd>P</kbd> mette in pausa. Ogni 5 banane di fila il moltiplicatore sale (fino a ×3); una banana persa lo azzera. Se non raggiungi l'obiettivo di un livello, la run finisce.</p>
 </div>
 
 <script>
 (() => {
   "use strict";
-  const W = 800, H = 520, GROUND = 470, LEVEL_TIME = 30;
+  const W = 800, H = 520, GROUND = 470;
   const LEVELS = [
-    { name: "La piantagione", speed: 1, peel: false, monkey: false },
-    { name: "Il mercato", speed: 1.15, peel: true, monkey: true },
-    { name: "La spiaggia", speed: 1.3, peel: true, monkey: true }
+    { name: "La piantagione", speed: 1, peel: false, monkey: false, quota: 150 },
+    { name: "Il mercato", speed: 1.12, peel: true, monkey: true, quota: 300 },
+    { name: "La spiaggia", speed: 1.25, peel: true, monkey: true, quota: 450 },
+    { name: "Il tramonto", speed: 1.15, peel: false, monkey: false, boss: true }
   ];
-  const GAME_TIME = LEVEL_TIME * LEVELS.length;
   const CM_PX = 3.4;               // pixel per centimetro di banana
   const MIN_CM = 12, MAX_CM = 30;
   const $ = (id) => document.getElementById(id);
@@ -319,6 +363,16 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     const rnd = mulberry(7 + lvl);
     if (lvl === 1) { drawMarket(b, rnd); return bg; }
     if (lvl === 2) { drawBeach(b, rnd); return bg; }
+    if (lvl === 3) {
+      drawBeach(b, rnd);
+      const dusk = b.createLinearGradient(0, 0, 0, H);
+      dusk.addColorStop(0, "rgba(90,40,140,.55)"); dusk.addColorStop(0.45, "rgba(255,110,80,.35)"); dusk.addColorStop(0.7, "rgba(255,170,90,.2)"); dusk.addColorStop(1, "rgba(80,30,90,.25)");
+      b.fillStyle = dusk; b.fillRect(0, 0, W, H);
+      const sun = b.createRadialGradient(400, 330, 10, 400, 330, 170);
+      sun.addColorStop(0, "rgba(255,230,160,1)"); sun.addColorStop(0.2, "rgba(255,150,80,.9)"); sun.addColorStop(1, "rgba(255,120,80,0)");
+      b.fillStyle = sun; b.beginPath(); b.arc(400, 330, 170, Math.PI, 0); b.fill();
+      return bg;
+    }
     // cielo
     const sky = b.createLinearGradient(0, 0, 0, GROUND);
     sky.addColorStop(0, "#58bfe8"); sky.addColorStop(0.55, "#a9e3f0"); sky.addColorStop(0.85, "#fdf0bf"); sky.addColorStop(1, "#ffe0a0");
@@ -422,7 +476,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   }
   function drawCanopy(c, t) {
     if (state.level === 1) return drawMarketTop(c, t);
-    if (state.level === 2) return drawBeachTop(c, t);
+    if (state.level >= 2) return drawBeachTop(c, t);
     drawPlantationTop(c, t);
   }
   function drawPlantationTop(c, t) {
@@ -659,7 +713,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   const ALICE_S = 1.22;                         // scala del personaggio
   const BASKET_W = 96, BASKET_DY = 92, BASKET_Y = GROUND - BASKET_DY * ALICE_S;
   const MAX_UP = { basket: 3, speed: 2 };
-  const basketW = () => BASKET_W * (1 + 0.22 * (state.upBasket || 0));   // larghezza del cesto con gli upgrade
+  const basketW = () => BASKET_W * (1 + 0.2 * (state.perks?.basket || 0) + 0.22 * (state.upBasket || 0));   // bottega + bolle
   const SKIN = "#fde6da", SKIN_SH = "#f3c8b6";
   function shape(c, fill, path, lw = 2.5) { c.fillStyle = fill; c.beginPath(); path(); c.fill(); c.strokeStyle = OUT; c.lineWidth = lw; c.stroke(); }
   function drawAlice(c) {
@@ -782,11 +836,11 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
     c.closePath(); c.fill();
   }
-  function drawBasket(c, x, y, w = BASKET_W) {
+  function drawBasket(c, x, y, w = BASKET_W, list = state.caught) {
     const h = 36;
-    const shown = Math.min(state.caught.length, Math.round(7 * w / BASKET_W));
+    const shown = Math.min(list.length, Math.round(7 * w / BASKET_W));
     for (let i = 0; i < shown; i++) {
-      const b = state.caught[state.caught.length - 1 - i];
+      const b = list[list.length - 1 - i];
       drawBanana(c, x - w * 0.31 + i * 10, y + 4 - (i % 2) * 5, Math.min(b.cm, 18), b.variant, -0.3 + i * 0.12, b.seed);
     }
     const wg = c.createLinearGradient(0, y, 0, y + h);
@@ -806,51 +860,69 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   }
 
   // ---------- stato di gioco ----------
+  // Una "run": tre livelli con un obiettivo di punti, la bottega dopo ognuno e la sfida finale contro Tommaso Perla.
+  const ROUND_TIME = 30, BOSS_TIME = 35, BOSS_BW = 100;
+  const PERKS = {
+    basket:  { name: "Cesto più largo", desc: "Il cesto diventa più largo del 20%.", max: 4, cost: [12, 18, 26, 36] },
+    speed:   { name: "Scarpe veloci", desc: "Alice corre il 15% più veloce.", max: 3, cost: [10, 16, 24] },
+    magnet:  { name: "Calamita", desc: "Le banane vicine vengono attirate verso il cesto.", max: 3, cost: [15, 22, 30] },
+    lens:    { name: "Lente magica", desc: "Tutte le banane nascono 3 cm più lunghe.", max: 3, cost: [14, 20, 28] },
+    luck:    { name: "Quadrifoglio", desc: "Più banane nere e d'oro.", max: 3, cost: [12, 18, 26] },
+    rhythm:  { name: "Ritmo", desc: "Il moltiplicatore della serie può salire di un gradino in più.", max: 2, cost: [16, 26] },
+    shield:  { name: "Cuore di riserva", desc: "In ogni livello, una banana persa non azzera la serie.", max: 2, cost: [12, 20] },
+    clock:   { name: "Clessidra", desc: "Ogni livello dura 5 secondi in più.", max: 2, cost: [15, 24] },
+    helmet:  { name: "Caschetto", desc: "Le noci di cocco non stordiscono più Alice.", max: 1, cost: [14] },
+    grip:    { name: "Suole antiscivolo", desc: "Alice non scivola più sulle bucce.", max: 1, cost: [10] },
+    whistle: { name: "Fischietto", desc: "La scimmia scappa appena si avvicina.", max: 1, cost: [12] },
+    piggy:   { name: "Salvadanaio", desc: "Guadagni il 30% di monete in più.", max: 2, cost: [10, 18] }
+  };
   const fresh = () => ({
-    running: false, paused: false, over: false, time: GAME_TIME, elapsed: 0, score: 0, streak: 0, bestStreak: 0,
+    running: false, paused: false, over: false, phase: "menu",
+    round: 0, level: 0, roundTime: ROUND_TIME, time: ROUND_TIME, elapsed: 0,
+    score: 0, roundScore: 0, coins: 0, streak: 0, bestStreak: 0,
     spawnT: 0, items: [], pops: [], caught: [], peels: [], monkey: null, monkeyT: 5,
-    level: 0, banner: 0, giantDone: false, yellow: 0, black: 0, gold: 0, longest: 0,
-    upBasket: 0, upSpeed: 0, magnet: 0, upT: 5, ups: 0
+    banner: 0, bannerTop: "", bannerMain: "", giantDone: false,
+    yellow: 0, black: 0, gold: 0, longest: 0,
+    upBasket: 0, upSpeed: 0, magnet: 0, upT: 5, ups: 0, shields: 0,
+    perks: {}, bought: 0, boss: null, aliceCount: 0, overtime: false
   });
   const state = fresh();
   let best = store.get("alice-best", 0);
-  const mult = () => Math.min(3, 1 + Math.floor(state.streak / 5) * 0.5);
+  const perk = (id) => state.perks[id] || 0;
+  const mult = () => Math.min(3 + perk("rhythm") * 0.5, 1 + Math.floor(state.streak / 5) * 0.5);
   const POINTS_PER_CM = (it) => it.giant ? 4 : it.variant === "gold" ? 3 : it.variant === true ? 2 : 1;
-
-  function reset() {
-    Object.assign(state, fresh(), { running: true, spawnT: 1.6, banner: 2.4 });
-    alice.x = W / 2; alice.vx = 0; alice.stun = 0; alice.slip = 0; target = null;
-    updateHud();
-  }
+  const coinMult = () => 1 + 0.3 * perk("piggy");
+  const isBoss = () => !!LEVELS[state.level].boss;
 
   let seedN = 1;
   function spawn() {
-    const t = Math.min(state.elapsed, 80), L = LEVELS[state.level];
+    const t = Math.min(state.elapsed, 40), L = LEVELS[state.level];
     const r = Math.random();
     const x = 50 + Math.random() * (W - 100);
-    if (state.elapsed > 6 && r < 0.11) {
+    if (state.elapsed > 4 && r < (L.boss ? 0.08 : 0.11)) {
       state.items.push({ kind: "coco", x, y: -20, vy: (160 + t * 2) * L.speed, rot: 0, spin: (Math.random() - 0.5) * 6 });
       return;
     }
-    if (L.peel && r < 0.21) {
+    if (L.peel && r < 0.2) {
       state.items.push({ kind: "peel", x, y: -20, vy: 120 * L.speed, rot: 0, spin: (Math.random() - 0.5) * 5 });
       return;
     }
-    // lunghezza: le banane lunghe sono più rare
-    const cm = Math.round(MIN_CM + (MAX_CM - MIN_CM) * Math.pow(Math.random(), 1.6));
-    const v = Math.random();
-    const variant = v < 0.05 ? "gold" : v < 0.27 ? true : false;
+    // lunghezza: le banane lunghe sono più rare; la lente le allunga
+    const cm = Math.round(MIN_CM + (MAX_CM - MIN_CM) * Math.pow(Math.random(), 1.6)) + 3 * perk("lens");
+    const v = Math.random(), lk = perk("luck");
+    const variant = v < 0.05 + 0.03 * lk ? "gold" : v < 0.27 + 0.08 * lk ? true : false;
     state.items.push({
       kind: "banana", cm, variant, seed: seedN++, x, y: -30,
-      vy: (105 + t * 2.4) * L.speed * (0.85 + cm / 100), rot: Math.random() * 6, spin: (Math.random() - 0.5) * 3,
+      vy: (105 + t * 3) * L.speed * (0.85 + Math.min(cm, 30) / 100), rot: Math.random() * 6, spin: (Math.random() - 0.5) * 3,
       sway: Math.random() * 6
     });
   }
   function spawnGiant() {
-    state.items.push({ kind: "banana", giant: true, cm: 48, variant: false, seed: seedN++, x: 140 + Math.random() * (W - 280), y: -60, vy: 50, rot: 0.2, spin: 0.4, sway: 0 });
+    state.items.push({ kind: "banana", giant: true, cm: 48 + 3 * perk("lens"), variant: false, seed: seedN++, x: 140 + Math.random() * (W - 280), y: -60, vy: 50, rot: 0.2, spin: 0.4, sway: 0 });
     addPop(W / 2, 150, "Arriva la banana gigante!", "#f6c719"); beep(330, 0.3, "sine", 0.12, 300);
   }
 
+  // bolle upgrade: potenziamenti che valgono solo per il livello in corso
   const UPGRADES = {
     basket: { label: "Cesto più largo!", color: "#ffd23f" },
     speed: { label: "Scarpe veloci!", color: "#8fd3ff" },
@@ -874,34 +946,79 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     burst(alice.x, BASKET_Y, [u.color, "#ffffff", "#fdf6d8"], 28, 300);
     [523, 784, 1046, 1318].forEach((f, i) => setTimeout(() => beep(f, 0.09, "sine", 0.1), i * 70));
   }
+  // icone: bolle e potenziamenti della bottega condividono lo stesso stile
   function drawUpgrade(c, x, y, type, t, r = 22) {
     c.save(); c.translate(x, y); c.scale(r / 22, r / 22); r = 22;
     const glow = c.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.5);
     glow.addColorStop(0, "rgba(255,255,255,.5)"); glow.addColorStop(1, "rgba(255,255,255,0)");
     c.fillStyle = glow; c.beginPath(); c.arc(0, 0, r * 1.5, 0, Math.PI * 2); c.fill();
-    c.fillStyle = "rgba(220,245,255,.55)"; c.strokeStyle = "#ffffff"; c.lineWidth = 2.5;
+    c.fillStyle = type === "coin" ? "#ffd23f" : "rgba(220,245,255,.55)"; c.strokeStyle = type === "coin" ? OUT : "#ffffff"; c.lineWidth = 2.5;
     c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
     c.lineCap = "round"; c.lineJoin = "round";
+    c.strokeStyle = OUT; c.lineWidth = 1.8;
     if (type === "basket") {
-      c.fillStyle = "#c28a48"; c.strokeStyle = OUT; c.lineWidth = 1.8;
+      c.fillStyle = "#c28a48";
       c.beginPath(); c.moveTo(-14, -3); c.lineTo(14, -3); c.lineTo(10, 9); c.lineTo(-10, 9); c.closePath(); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(-12, 3); c.lineTo(12, 3); c.stroke();
-      // frecce che indicano l'allargamento
       c.strokeStyle = "#1d5a3c"; c.lineWidth = 2.4;
       c.beginPath(); c.moveTo(-6, -10); c.lineTo(-16, -10); c.moveTo(-12, -14); c.lineTo(-16, -10); c.lineTo(-12, -6);
       c.moveTo(6, -10); c.lineTo(16, -10); c.moveTo(12, -14); c.lineTo(16, -10); c.lineTo(12, -6); c.stroke();
     } else if (type === "speed") {
-      c.fillStyle = "#e64a3b"; c.strokeStyle = OUT; c.lineWidth = 1.8;
+      c.fillStyle = "#e64a3b";
       c.beginPath(); c.moveTo(-12, 8); c.lineTo(-10, -6); c.lineTo(-2, -6); c.quadraticCurveTo(0, 2, 13, 3); c.quadraticCurveTo(15, 8, 12, 9); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = "#fff"; c.fillRect(-12, 6, 25, 3);
-      c.fillStyle = "#ffffff"; c.strokeStyle = OUT; c.lineWidth = 1.2;
-      c.beginPath(); c.moveTo(-10, -4); c.quadraticCurveTo(-20, -14, -14, -16); c.quadraticCurveTo(-12, -10, -8, -8); c.closePath(); c.fill(); c.stroke();
-    } else {
-      c.strokeStyle = OUT; c.lineWidth = 9; c.beginPath(); c.arc(0, -2, 9, Math.PI, 0); c.moveTo(-9, -2); c.lineTo(-9, 8); c.moveTo(9, -2); c.lineTo(9, 8); c.stroke();
+      c.lineWidth = 1.2; c.beginPath(); c.moveTo(-10, -4); c.quadraticCurveTo(-20, -14, -14, -16); c.quadraticCurveTo(-12, -10, -8, -8); c.closePath(); c.fill(); c.stroke();
+    } else if (type === "magnet") {
+      c.lineWidth = 9; c.beginPath(); c.arc(0, -2, 9, Math.PI, 0); c.moveTo(-9, -2); c.lineTo(-9, 8); c.moveTo(9, -2); c.lineTo(9, 8); c.stroke();
       c.strokeStyle = "#e64a3b"; c.lineWidth = 6; c.beginPath(); c.arc(0, -2, 9, Math.PI, 0); c.moveTo(-9, -2); c.lineTo(-9, 5); c.moveTo(9, -2); c.lineTo(9, 5); c.stroke();
-      c.strokeStyle = "#d9dde3"; c.lineWidth = 6; c.lineCap = "butt"; c.beginPath(); c.moveTo(-9, 5); c.lineTo(-9, 10); c.moveTo(9, 5); c.lineTo(9, 10); c.stroke();
+      c.strokeStyle = "#d9dde3"; c.lineCap = "butt"; c.beginPath(); c.moveTo(-9, 5); c.lineTo(-9, 10); c.moveTo(9, 5); c.lineTo(9, 10); c.stroke();
+    } else if (type === "lens") {
+      c.strokeStyle = "#7a4b2a"; c.lineWidth = 5; c.beginPath(); c.moveTo(4, 4); c.lineTo(13, 13); c.stroke();
+      c.fillStyle = "rgba(170,225,255,.9)"; c.strokeStyle = OUT; c.lineWidth = 3; c.beginPath(); c.arc(-3, -3, 9, 0, Math.PI * 2); c.fill(); c.stroke();
+      drawBanana(c, -3, -4, 4, false, 0.3, 1);
+    } else if (type === "luck") {
+      c.fillStyle = "#46ad5d";
+      [[-5, -5], [5, -5], [-5, 5], [5, 5]].forEach(([a, b]) => { c.beginPath(); c.arc(a, b - 2, 6.5, 0, Math.PI * 2); c.fill(); c.stroke(); });
+      c.strokeStyle = "#2f6b33"; c.lineWidth = 2.5; c.beginPath(); c.moveTo(0, 2); c.quadraticCurveTo(2, 10, 7, 14); c.stroke();
+    } else if (type === "rhythm") {
+      c.fillStyle = OUT; c.beginPath(); c.ellipse(-5, 9, 5.5, 4, -0.4, 0, Math.PI * 2); c.fill();
+      c.lineWidth = 2.6; c.beginPath(); c.moveTo(0, 8); c.lineTo(0, -13); c.quadraticCurveTo(8, -9, 10, -2); c.stroke();
+      c.fillStyle = "#ffd23f"; c.font = "800 11px sans-serif"; c.textAlign = "center"; c.fillText("×", 9, 12);
+    } else if (type === "shield") {
+      c.fillStyle = "#ff6f91";
+      c.beginPath(); c.moveTo(0, 12); c.bezierCurveTo(-18, 0, -12, -16, 0, -6); c.bezierCurveTo(12, -16, 18, 0, 0, 12); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "rgba(255,255,255,.7)"; c.beginPath(); c.ellipse(-6, -4, 3, 2, -0.6, 0, Math.PI * 2); c.fill();
+    } else if (type === "clock") {
+      c.fillStyle = "#cfe9f5";
+      c.beginPath(); c.moveTo(-9, -12); c.lineTo(9, -12); c.lineTo(1, 0); c.lineTo(9, 12); c.lineTo(-9, 12); c.lineTo(-1, 0); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#f6c719"; c.beginPath(); c.moveTo(-6, 11); c.lineTo(6, 11); c.lineTo(0, 4); c.closePath(); c.fill();
+      c.fillStyle = "#7a4b2a"; c.fillRect(-12, -15, 24, 4); c.fillRect(-12, 11, 24, 4);
+    } else if (type === "helmet") {
+      c.fillStyle = "#ffd23f"; c.beginPath(); c.arc(0, 4, 13, Math.PI, 0); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#e6a915"; c.fillRect(-17, 3, 34, 5); c.strokeRect(-17, 3, 34, 5);
+      c.fillStyle = "#fff"; c.beginPath(); c.arc(0, -3, 3.5, 0, Math.PI * 2); c.fill(); c.stroke();
+    } else if (type === "grip") {
+      c.save(); c.rotate(0.5); c.fillStyle = "#5b4636";
+      c.beginPath(); c.ellipse(0, -5, 7, 9, 0, 0, Math.PI * 2); c.ellipse(0, 9, 5.5, 5, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = "#ffd23f"; for (let i = 0; i < 5; i++) { c.beginPath(); c.arc(-3 + (i % 2) * 6, -10 + i * 3.5, 1.3, 0, Math.PI * 2); c.fill(); }
+      c.restore();
+    } else if (type === "whistle") {
+      c.fillStyle = "#cfd6de";
+      c.beginPath(); c.arc(-3, 3, 8, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillRect(0, -6, 14, 7); c.strokeRect(0, -6, 14, 7);
+      c.fillStyle = OUT; c.beginPath(); c.arc(-3, 3, 2.5, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = "#e64a3b"; c.lineWidth = 2; c.beginPath(); c.moveTo(-10, -2); c.lineTo(-15, -9); c.stroke();
+    } else if (type === "piggy") {
+      c.fillStyle = "#ffa8c0";
+      c.beginPath(); c.ellipse(0, 3, 14, 10, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-6, -5); c.lineTo(-9, -12); c.lineTo(-2, -7); c.fill(); c.stroke();
+      c.beginPath(); c.ellipse(13, 3, 3.5, 4, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      c.fillStyle = OUT; c.fillRect(-4, -7, 8, 2); c.beginPath(); c.arc(4, 0, 1.4, 0, Math.PI * 2); c.fill();
+    } else if (type === "coin") {
+      c.strokeStyle = "#b8860b"; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 15, 0, Math.PI * 2); c.stroke();
+      drawBanana(c, 0, -2, 6, false, 0.2, 2);
     }
-    c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.ellipse(-r * 0.45, -r * 0.5, r * 0.22, r * 0.12, -0.6, 0, Math.PI * 2); c.fill();
+    if (type !== "coin") { c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.ellipse(-r * 0.45, -r * 0.5, r * 0.22, r * 0.12, -0.6, 0, Math.PI * 2); c.fill(); }
     c.restore();
   }
 
@@ -909,6 +1026,11 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
 
   function catchItem(it) {
     if (it.kind === "coco") {
+      if (perk("helmet")) {
+        addPop(alice.x, BASKET_Y - 30, "Tonc! Il caschetto ha parato", "#fdf6d8"); beep(520, 0.12, "square", 0.06, -200);
+        burst(alice.x, BASKET_Y - 40, ["#ffd23f", "#fdf6d8"], 10, 160);
+        return;
+      }
       alice.stun = 1; state.streak = 0; burst(alice.x, BASKET_Y - 10, ["#8a5a30", "#c9a07a", "#fdf6d8"], 14, 180);
       addPop(alice.x, BASKET_Y - 30, "Bonk!", "#fdf6d8"); beep(160, 0.25, "square", 0.1, -90);
       return;
@@ -920,16 +1042,18 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     }
     state.streak++; state.bestStreak = Math.max(state.bestStreak, state.streak);
     const base = it.cm * POINTS_PER_CM(it), m = mult(), pts = Math.round(base * m);
-    state.score += pts; state.caught.push(it);
+    state.score += pts; state.roundScore += pts; state.caught.push(it);
+    state.coins += Math.round((1 + Math.floor(it.cm / 15) + (it.variant === "gold" ? 4 : 0) + (it.giant ? 8 : 0)) * coinMult());
+    if (isBoss()) state.aliceCount++;
     if (it.variant === "gold") state.gold++; else if (it.variant === true) state.black++; else state.yellow++;
     state.longest = Math.max(state.longest, it.cm);
     alice.happy = 0.25;
     const cols = it.variant === "gold" ? ["#fff6b0", "#ffd23f", "#ffffff"] : it.variant ? ["#fdf6d8", "#ffd23f", "#b98cff"] : ["#ffd23f", "#fff6b0", "#ff9f2e"];
     burst(it.x, BASKET_Y, cols, (it.giant || it.variant === "gold" ? 30 : 10) + Math.round(it.cm / 3), it.giant ? 320 : 220);
     addPop(it.x, BASKET_Y - 18, `+${pts}  ·  ${it.cm} cm`, it.variant === true ? "#fdf6d8" : "#f6c719");
-    beep(420 + it.cm * 18, 0.1, "triangle", 0.12, 200);
+    beep(420 + Math.min(it.cm, 40) * 18, 0.1, "triangle", 0.12, 200);
     if (it.variant === "gold" || it.giant) [660, 880, 1100].forEach((f, i) => setTimeout(() => beep(f, 0.1, "sine", 0.1), 80 * (i + 1)));
-    else if (state.streak % 5 === 0 && m < 3) setTimeout(() => beep(880, 0.12, "sine", 0.1, 300), 90);
+    else if (state.streak % 5 === 0 && m < 3 + perk("rhythm") * 0.5) setTimeout(() => beep(880, 0.12, "sine", 0.1, 300), 90);
   }
 
   // ---------- scimmia ladra ----------
@@ -949,10 +1073,13 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     if (m.mode === "chase") {
       const d = alice.x - m.x;
       m.dir = Math.sign(d) || m.dir; m.vx = m.dir * sp;
-      if (Math.abs(d) < 34 && alice.stun <= 0 && state.caught.length) {
+      if (perk("whistle") && Math.abs(d) < 170) {
+        m.mode = "flee"; addPop(alice.x, BASKET_Y - 40, "Fiiiii! Via, scimmia!", "#8fd3ff");
+        [1400, 1500, 1400].forEach((f, i) => setTimeout(() => beep(f, 0.08, "sine", 0.07), i * 70));
+      } else if (Math.abs(d) < 34 && alice.stun <= 0 && state.caught.length) {
         const it = state.caught.pop();
         const lost = Math.min(state.score, it.cm * POINTS_PER_CM(it));
-        state.score -= lost; m.carry = it; m.mode = "flee";
+        state.score -= lost; state.roundScore = Math.max(0, state.roundScore - lost); m.carry = it; m.mode = "flee";
         if (it.variant === "gold") state.gold--; else if (it.variant === true) state.black--; else state.yellow--;
         addPop(alice.x, BASKET_Y - 30, `-${lost}  Scimmia ladra!`, "#ff9f8a"); beep(300, 0.2, "sawtooth", 0.07, -150);
       } else if (m.t > 7 || !state.caught.length) { m.mode = "flee"; addPop(m.x, GROUND - 80, "Uffa!", "#fdf6d8"); }
@@ -962,6 +1089,146 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     m.x += m.vx * dt;
     if (m.mode === "flee" && (m.x < -60 || m.x > W + 60)) { state.monkey = null; state.monkeyT = 7 + Math.random() * 4; }
   }
+
+  // ---------- Tommaso Perla, il boss finale ----------
+  const TAUNTS_AHEAD = ["Le banane sono tutte mie!", "Troppo lenta, Alice!", "Questa è mia!", "Facile facile!", "Mi annoio quasi..."];
+  const TAUNTS_BEHIND = ["Non è finita!", "Accidenti!", "Era mia quella!", "Adesso faccio sul serio!", "Ok, sei brava..."];
+  function say(b, text, t = 2.2) { b.say = text; b.sayT = t; }
+  function bossCatch(b, it) {
+    if (it.kind === "coco") {
+      b.stun = 1.2; say(b, "Ahia! La testa!", 1.6);
+      burst(b.x, BASKET_Y - 10, ["#8a5a30", "#c9a07a"], 14, 180); beep(150, 0.25, "square", 0.08, -80);
+      return;
+    }
+    if (it.kind !== "banana") return;
+    b.count++; b.caught.push(it); b.happy = 0.35;
+    addPop(it.x, BASKET_Y - 18, "+1 Tommaso", "#d6b4ff");
+    burst(it.x, BASKET_Y, ["#ffffff", "#d6b4ff", "#f3e6ff"], 10, 200);
+    beep(300 + it.cm * 6, 0.09, "square", 0.05, -60);
+    if (Math.random() < 0.3 && b.sayT <= 0) say(b, b.count > state.aliceCount ? TAUNTS_AHEAD[Math.floor(Math.random() * TAUNTS_AHEAD.length)] : TAUNTS_BEHIND[Math.floor(Math.random() * TAUNTS_BEHIND.length)]);
+  }
+  function updateBoss(dt) {
+    const b = state.boss; if (!b) return;
+    const S = 365, top = BASKET_Y + 4;
+    if (b.sayT > 0) b.sayT -= dt;
+    if (b.happy > 0) b.happy -= dt;
+    let want = 0;
+    if (b.stun > 0) b.stun -= dt;
+    else if (b.happy > 0.15) want = 0;                 // un attimo di esultanza dopo ogni presa
+    else {
+      b.think -= dt;
+      if (b.think <= 0) {
+        b.think = Math.random() < 0.15 ? 0.55 : 0.22;   // ogni tanto esita
+        let bestIt = null, bestScore = -1;
+        for (const it of state.items) {
+          if (it.kind !== "banana" || it.y >= top) continue;
+          const tl = (top - it.y) / Math.max(60, it.vy);
+          if (Math.abs(it.x - b.x) / S > tl + 0.05) continue;
+          const sc = (it.giant ? 3 : 1) / (tl + 0.35);
+          if (sc > bestScore) { bestScore = sc; bestIt = it; }
+        }
+        // schiva le noci di cocco in arrivo
+        const coco = state.items.find((it) => it.kind === "coco" && it.y < top && Math.abs(it.x - b.x) < 70 && (top - it.y) / it.vy < 0.8);
+        b.tx = coco ? b.x + (b.x > coco.x ? 90 : -90) : bestIt ? bestIt.x : W / 2 + (b.x > W / 2 ? 120 : -120);
+      }
+      const d = b.tx - b.x;
+      want = Math.abs(d) < 4 ? 0 : Math.sign(d) * Math.min(S, Math.abs(d) * 9);
+    }
+    b.vx += (want - b.vx) * Math.min(1, dt * 12);
+    const half = BOSS_BW * ALICE_S / 2;
+    b.x = Math.max(half, Math.min(W - half, b.x + b.vx * dt));
+    if (Math.abs(b.vx) > 15) { b.face = Math.sign(b.vx); b.walk += dt * 16; }
+    // Alice e Tommaso non si attraversano: si spingono
+    const minD = (basketW() + BOSS_BW) * ALICE_S / 2 - 6, dx = alice.x - b.x;
+    if (Math.abs(dx) < minD) {
+      const push = (minD - Math.abs(dx)) / 2, s = Math.sign(dx) || 1;
+      alice.x += s * push; b.x -= s * push;
+      const ha = basketW() * ALICE_S / 2;
+      if (alice.x < ha || alice.x > W - ha) { alice.x = Math.max(ha, Math.min(W - ha, alice.x)); b.x = alice.x - s * minD; }
+      if (b.x < half || b.x > W - half) { b.x = Math.max(half, Math.min(W - half, b.x)); alice.x = b.x + s * minD; }
+    }
+  }
+  function drawTommaso(c, b) {
+    const x = b.x, y = GROUND, f = b.face;
+    const moving = Math.abs(b.vx) > 20, step = Math.sin(b.walk) * (moving ? 1 : 0);
+    const bob = Math.abs(step) * 2 + (b.happy > 0 ? Math.sin(b.happy * 30) * 3 : 0);
+    c.fillStyle = "rgba(60,35,15,.3)"; c.beginPath(); c.ellipse(x, y + 3, 46, 8, 0, 0, Math.PI * 2); c.fill();
+    c.save(); c.translate(x, y - bob); if (b.stun > 0) c.rotate(Math.sin(b.stun * 18) * 0.15); c.scale(ALICE_S, ALICE_S); c.translate(0, -y);
+    c.lineJoin = "round"; c.lineCap = "round";
+    const SK = "#f1cfb4";
+    // gambe lunghe in jeans e scarpe da ginnastica
+    [[-9, step], [9, -step]].forEach(([lx, s]) => {
+      c.strokeStyle = OUT; c.lineWidth = 15; c.beginPath(); c.moveTo(lx, y - 52); c.lineTo(lx + s * 9, y - 9); c.stroke();
+      c.strokeStyle = "#34406b"; c.lineWidth = 10.5; c.stroke();
+      shape(c, "#ffffff", () => c.ellipse(lx + s * 9 + f * 4, y - 5, 12, 6.5, 0, 0, Math.PI * 2), 2);
+      c.fillStyle = "#8f5bd6"; c.fillRect(lx + s * 9 + f * 4 - 8, y - 6, 16, 2.5);
+    });
+    // tuta viola con le righe
+    shape(c, "#6b3fa0", () => { c.moveTo(-22, y - 112); c.lineTo(22, y - 112); c.quadraticCurveTo(28, y - 80, 24, y - 50); c.lineTo(-24, y - 50); c.quadraticCurveTo(-28, y - 80, -22, y - 112); c.closePath(); });
+    c.strokeStyle = "#ffffff"; c.lineWidth = 3; c.beginPath(); c.moveTo(-19, y - 108); c.lineTo(-22, y - 54); c.moveTo(19, y - 108); c.lineTo(22, y - 54); c.stroke();
+    c.strokeStyle = OUT; c.lineWidth = 2; c.beginPath(); c.moveTo(0, y - 112); c.lineTo(0, y - 64); c.stroke();
+    // collo, testa
+    shape(c, SK, () => c.rect(-6, y - 122, 12, 12), 2);
+    const hx = 0, hy = y - 140;
+    shape(c, SK, () => c.ellipse(hx, hy, 21, 24, 0, 0, Math.PI * 2));
+    shape(c, SK, () => c.ellipse(hx - 21, hy + 2, 4, 6, 0, 0, Math.PI * 2), 2);
+    shape(c, SK, () => c.ellipse(hx + 21, hy + 2, 4, 6, 0, 0, Math.PI * 2), 2);
+    // ciuffo nero alto
+    c.fillStyle = "#1b1410"; c.strokeStyle = OUT; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(hx - 22, hy - 2);
+    c.bezierCurveTo(hx - 26, hy - 30, hx - 6, hy - 38, hx + 4, hy - 34);
+    c.bezierCurveTo(hx + 14, hy - 52, hx + 34, hy - 44, hx + 28, hy - 30);
+    c.quadraticCurveTo(hx + 26, hy - 14, hx + 22, hy - 4);
+    c.quadraticCurveTo(hx + 14, hy - 18, hx, hy - 18);
+    c.quadraticCurveTo(hx - 14, hy - 18, hx - 22, hy - 2);
+    c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = "rgba(255,255,255,.25)"; c.beginPath(); c.moveTo(hx + 8, hy - 36); c.quadraticCurveTo(hx + 20, hy - 44, hx + 26, hy - 34); c.stroke();
+    const ex = f * 2.5;
+    // occhiali da sole
+    c.fillStyle = "#14141c"; c.strokeStyle = OUT; c.lineWidth = 1.5;
+    [-8, 8].forEach((dx) => { c.beginPath(); c.roundRect ? c.roundRect(hx + dx + ex - 7, hy - 5, 14, 9, 3) : c.rect(hx + dx + ex - 7, hy - 5, 14, 9); c.fill(); c.stroke(); });
+    c.beginPath(); c.moveTo(hx - 1 + ex, hy - 2); c.lineTo(hx + 1 + ex, hy - 2); c.stroke();
+    c.fillStyle = "rgba(255,255,255,.45)"; c.fillRect(hx - 12 + ex, hy - 3, 4, 2); c.fillRect(hx + 4 + ex, hy - 3, 4, 2);
+    // sorriso sicuro di sé
+    c.strokeStyle = OUT; c.lineWidth = 2.2;
+    if (b.stun > 0) { c.beginPath(); c.moveTo(hx + ex - 7, hy + 13); for (let i = 1; i <= 5; i++) c.lineTo(hx + ex - 7 + i * 3, hy + 13 + (i % 2 ? -2.5 : 1)); c.stroke(); }
+    else if (b.happy > 0) { shape(c, "#ffffff", () => { c.moveTo(hx + ex - 9, hy + 9); c.quadraticCurveTo(hx + ex, hy + 20, hx + ex + 10, hy + 8); c.closePath(); }, 2); }
+    else { c.beginPath(); c.moveTo(hx + ex - 6, hy + 12); c.quadraticCurveTo(hx + ex + 3, hy + 15, hx + ex + 9, hy + 8); c.stroke(); }
+    // collana di perle con la perla grande
+    for (let i = 0; i <= 8; i++) {
+      const a = Math.PI * (0.15 + i * 0.0875);
+      c.fillStyle = "#fbf7f2"; c.strokeStyle = "#b9a9a0"; c.lineWidth = 1;
+      c.beginPath(); c.arc(Math.cos(a) * 15, y - 112 + Math.sin(a) * 12, 2.6, 0, Math.PI * 2); c.fill(); c.stroke();
+    }
+    const pg = c.createRadialGradient(-2, y - 96, 1, 0, y - 94, 8);
+    pg.addColorStop(0, "#ffffff"); pg.addColorStop(0.6, "#f3e6ff"); pg.addColorStop(1, "#c7b3dd");
+    c.fillStyle = pg; c.strokeStyle = OUT; c.lineWidth = 1.5; c.beginPath(); c.arc(0, y - 94, 7, 0, Math.PI * 2); c.fill(); c.stroke();
+    // cesto e braccia
+    drawBasket(c, 0, GROUND - BASKET_DY, BOSS_BW, b.caught);
+    [[-1, -22], [1, 22]].forEach(([s, sx]) => {
+      c.strokeStyle = OUT; c.lineWidth = 13; c.beginPath(); c.moveTo(sx, y - 104); c.quadraticCurveTo(sx + s * 16, y - 96, s * (BOSS_BW / 2 - 1), y - 88); c.stroke();
+      c.strokeStyle = "#6b3fa0"; c.lineWidth = 8.5; c.stroke();
+      shape(c, SK, () => c.arc(s * BOSS_BW / 2, y - 89, 6, 0, Math.PI * 2), 2);
+    });
+    if (b.stun > 0) {
+      c.fillStyle = "#ffd23f"; c.strokeStyle = OUT; c.lineWidth = 1;
+      for (let i = 0; i < 3; i++) { const a = performance.now() / 180 + i * 2.1; star(c, Math.cos(a) * 28, hy - 48 + Math.sin(a) * 6, 6); c.stroke(); }
+    }
+    c.restore();
+    // fumetto con la battuta
+    if (b.sayT > 0 && b.say) {
+      c.save(); c.globalAlpha = Math.min(1, b.sayT * 3);
+      c.font = "800 16px 'Baloo 2', 'Trebuchet MS', sans-serif"; c.textAlign = "center";
+      const w = c.measureText(b.say).width + 22, bx = Math.max(w / 2 + 6, Math.min(W - w / 2 - 6, x)), by = y - 236;
+      c.fillStyle = "#ffffff"; c.strokeStyle = OUT; c.lineWidth = 2;
+      c.beginPath(); c.roundRect ? c.roundRect(bx - w / 2, by - 18, w, 30, 12) : c.rect(bx - w / 2, by - 18, w, 30); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(x - 6, by + 12); c.lineTo(x, by + 22); c.lineTo(x + 6, by + 12); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#ffffff"; c.fillRect(x - 5, by + 10, 10, 3);
+      c.fillStyle = "#3b1f5c"; c.fillText(b.say, bx, by + 3);
+      c.restore();
+    }
+  }
+
   // ---------- input ----------
   const keys = new Set();
   let target = null;
@@ -970,7 +1237,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     const k = e.key.toLowerCase();
     if (["arrowleft", "arrowright", "a", "d"].includes(k)) { keys.add(k); target = null; e.preventDefault(); }
     if ((k === "p" || k === "escape") && state.running) togglePause();
-    if ((k === "enter" || k === " ") && !state.running) { e.preventDefault(); start(); }
+    if ((k === "enter" || k === " ") && !$("ov-start").hidden) { e.preventDefault(); start(); }
   });
   addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
   function pointerX(e) { const r = cv.getBoundingClientRect(); return ((e.clientX - r.left) / r.width) * W; }
@@ -983,21 +1250,14 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   // ---------- ciclo ----------
   function update(dt) {
     state.elapsed += dt;
-    state.time = Math.max(0, GAME_TIME - state.elapsed);
-    if (state.time <= 0) return end();
-
-    // cambio livello
-    const lvl = Math.min(LEVELS.length - 1, Math.floor(state.elapsed / LEVEL_TIME));
-    if (lvl !== state.level) {
-      state.level = lvl; state.banner = 2.4; state.peels = []; state.monkey = null; state.monkeyT = 4; state.giantDone = false;
-      burst(W / 2, 200, ["#ffd23f", "#ff6f91", "#8fd3ff", "#46ad5d"], 40, 340);
-      [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.12, "triangle", 0.1), i * 110));
-    }
+    state.time = Math.max(0, state.roundTime - state.elapsed);
+    if (state.time <= 0) return endRound();
+    const L = LEVELS[state.level];
     if (state.banner > 0) state.banner -= dt;
-    if (!state.giantDone && state.elapsed - lvl * LEVEL_TIME > 13) { state.giantDone = true; spawnGiant(); }
+    if (!state.giantDone && state.elapsed > (L.boss ? state.roundTime / 2 : 13)) { state.giantDone = true; spawnGiant(); }
 
     // Alice
-    const MAX = 430 * (1 + 0.18 * state.upSpeed);
+    const MAX = 430 * (1 + 0.15 * perk("speed") + 0.18 * state.upSpeed);
     let want = 0;
     if (alice.stun > 0) { alice.stun -= dt; }
     else if (alice.slip > 0) { alice.slip -= dt; want = alice.vx; if (alice.slip <= 0) alice.vx *= 0.3; }
@@ -1014,40 +1274,54 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     // bucce a terra
     for (const pl of state.peels) {
       pl.t -= dt;
-      if (alice.slip <= 0 && alice.stun <= 0 && Math.abs(alice.vx) > 90 && Math.abs(pl.x - alice.x) < 22) {
+      if (!perk("grip") && alice.slip <= 0 && alice.stun <= 0 && Math.abs(alice.vx) > 90 && Math.abs(pl.x - alice.x) < 22) {
         pl.t = 0; alice.slip = 0.9; alice.vx = Math.sign(alice.vx) * 560; state.streak = 0;
         addPop(alice.x, BASKET_Y - 30, "Oops! Scivolone!", "#fdf6d8"); beep(900, 0.35, "sine", 0.08, -700);
       }
     }
     state.peels = state.peels.filter((pl) => pl.t > 0);
     updateMonkey(dt);
+    updateBoss(dt);
 
     // generazione
     state.spawnT -= dt;
-    // bolle upgrade
     if (state.magnet > 0) state.magnet = Math.max(0, state.magnet - dt);
-    state.upT -= dt;
-    if (state.upT <= 0 && state.banner < 1.2) { spawnUpgrade(); state.upT = 10 + Math.random() * 5; }
-    if (state.spawnT <= 0 && state.banner < 1.2) { spawn(); state.spawnT = Math.max(0.4, 0.95 - (state.elapsed - state.level * LEVEL_TIME) * 0.01 - state.level * 0.08) * (0.75 + Math.random() * 0.5); }
+    if (!L.boss) {
+      state.upT -= dt;
+      if (state.upT <= 0 && state.banner < 1.2) { spawnUpgrade(); state.upT = 10 + Math.random() * 5; }
+    }
+    if (state.spawnT <= 0 && state.banner < 1.2) {
+      spawn();
+      const base = L.boss ? Math.max(0.34, 0.62 - state.elapsed * 0.006) : Math.max(0.4, 0.95 - state.elapsed * 0.01 - state.level * 0.08);
+      state.spawnT = base * (0.75 + Math.random() * 0.5);
+    }
 
     // oggetti
+    const pull = perk("magnet");
     for (const it of state.items) {
       const prevY = it.y;
       it.vy += (it.giant ? 6 : 40) * dt; it.y += it.vy * dt; it.rot += it.spin * dt;
       if (it.giant) it.rot = 0.15 + Math.sin(it.y / 40) * 0.25;
       if (it.kind === "banana") { it.sway += dt * 2.5; it.x += Math.sin(it.sway) * 18 * dt; }
       if (it.kind === "up") { it.vy = Math.min(it.vy, 95); it.x += Math.sin(it.y / 30) * 30 * dt; }
-      if (state.magnet > 0 && it.kind === "banana" && it.y > 120 && it.y < BASKET_Y) it.x += (alice.x - it.x) * Math.min(1, dt * 2.8);
+      if (it.kind === "banana" && it.y < BASKET_Y) {
+        if (state.magnet > 0 && it.y > 120) it.x += (alice.x - it.x) * Math.min(1, dt * 2.8);
+        else if (pull && it.y > 220 && Math.abs(it.x - alice.x) < 110 + 40 * pull) it.x += (alice.x - it.x) * Math.min(1, dt * 0.9 * pull);
+      }
       if (it.variant === "gold" && Math.random() < dt * 25) sparks.push({ x: it.x + (Math.random() - 0.5) * 30, y: it.y, vx: 0, vy: -20, t: 0, life: 0.5, r: 2, col: "#fff6b0", star: true });
       const top = BASKET_Y + 4;
-      if (prevY < top && it.y >= top && Math.abs(it.x - alice.x) < basketW() * ALICE_S / 2 + (it.kind === "coco" ? 6 : 4)) {
+      const crossing = prevY < top && it.y >= top;
+      if (crossing && Math.abs(it.x - alice.x) < basketW() * ALICE_S / 2 + (it.kind === "coco" ? 6 : 4)) {
         it.done = true; catchItem(it);
+      } else if (crossing && state.boss && Math.abs(it.x - state.boss.x) < BOSS_BW * ALICE_S / 2 + 4) {
+        it.done = true; bossCatch(state.boss, it);
       } else if (it.y > GROUND + 10) {
         it.done = true;
         if (it.kind === "peel") state.peels.push({ x: it.x, t: 7, rot: (Math.random() - 0.5) * 0.6 });
         if (it.kind === "banana") {
-          if (state.streak >= 5) addPop(it.x, GROUND - 20, "Serie persa", "#fdf6d8");
-          state.streak = 0; beep(200, 0.08, "sine", 0.06, -60);
+          if (state.shields > 0 && state.streak > 0) { state.shields--; addPop(it.x, GROUND - 20, "Serie salvata!", "#ff8fb1"); }
+          else { if (state.streak >= 5) addPop(it.x, GROUND - 20, "Serie persa", "#fdf6d8"); state.streak = 0; }
+          beep(200, 0.08, "sine", 0.06, -60);
         }
       }
     }
@@ -1057,6 +1331,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     updateHud();
   }
 
+  function pill(x, y, w, h, fill) { ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, y, w, h, h / 2) : ctx.rect(x, y, w, h); ctx.fill(); }
   function render() {
     const t = performance.now() / 1000;
     ctx.drawImage(bgs[state.level] || bgs[0], 0, 0, W, H);
@@ -1066,7 +1341,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     for (const it of state.items) {
       const k = Math.max(0, Math.min(1, it.y / GROUND));
       ctx.fillStyle = `rgba(60,35,15,${0.08 + k * 0.22})`;
-      ctx.beginPath(); ctx.ellipse(it.x, GROUND + 4, 6 + k * (it.kind === "banana" ? it.cm * 1.1 : it.kind === "up" ? 16 : 12), 2 + k * 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(it.x, GROUND + 4, 6 + k * (it.kind === "banana" ? Math.min(it.cm, 48) * 1.1 : it.kind === "up" ? 16 : 12), 2 + k * 3, 0, 0, Math.PI * 2); ctx.fill();
     }
     for (const it of state.items) {
       if (it.kind === "coco") drawCoconut(ctx, it.x, it.y, 15, it.rot);
@@ -1080,6 +1355,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     }
     for (const bf of butterflies) drawButterfly(ctx, bf, t);
     if (state.monkey) drawMonkey(ctx, state.monkey, t);
+    if (state.boss) drawTommaso(ctx, state.boss);
     drawAlice(ctx);
     drawCanopy(ctx, t);
     drawSparks(ctx);
@@ -1091,39 +1367,62 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
       ctx.fillStyle = p.color; ctx.fillText(p.text, p.x, p.y - p.t * 50);
     }
     ctx.globalAlpha = 1;
-    // etichetta del livello
-    if (state.running || state.over) {
-      const label = `Livello ${state.level + 1} · ${LEVELS[state.level].name}`;
+    const L = LEVELS[state.level];
+    if (state.phase !== "menu") {
+      // etichetta del livello e potenziamenti attivi
+      const label = L.boss ? "Sfida finale · Tommaso Perla" : `Livello ${state.round + 1} di 3 · ${L.name}`;
       ctx.font = "800 17px 'Baloo 2', 'Trebuchet MS', sans-serif"; ctx.textAlign = "left";
-      const w = ctx.measureText(label).width + 24;
-      ctx.fillStyle = "rgba(18,61,41,.78)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(12, H - 38, w, 28, 14) : ctx.rect(12, H - 38, w, 28); ctx.fill();
+      pill(12, H - 38, ctx.measureText(label).width + 24, 28, "rgba(18,61,41,.78)");
       ctx.fillStyle = "#fdf6d8"; ctx.fillText(label, 24, H - 18);
       const tags = [];
-      if (state.upBasket) tags.push(["basket", `${state.upBasket}/${MAX_UP.basket}`]);
-      if (state.upSpeed) tags.push(["speed", `${state.upSpeed}/${MAX_UP.speed}`]);
+      if (state.upBasket) tags.push(["basket", `+${state.upBasket}`]);
+      if (state.upSpeed) tags.push(["speed", `+${state.upSpeed}`]);
       if (state.magnet > 0) tags.push(["magnet", `${Math.ceil(state.magnet)} s`]);
+      if (state.shields) tags.push(["shield", `${state.shields}`]);
       let tx = W - 12;
       for (const [type, txt] of tags.reverse()) {
         const tw = ctx.measureText(txt).width + 48;
         tx -= tw;
-        ctx.fillStyle = "rgba(18,61,41,.78)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, H - 38, tw, 28, 14) : ctx.rect(tx, H - 38, tw, 28); ctx.fill();
+        pill(tx, H - 38, tw, 28, "rgba(18,61,41,.78)");
         drawUpgrade(ctx, tx + 16, H - 24, type, 0, 11);
         ctx.fillStyle = "#fdf6d8"; ctx.fillText(txt, tx + 32, H - 18);
         tx -= 8;
       }
       ctx.textAlign = "center";
+      if (L.boss && state.boss) {
+        // tabellone della sfida
+        const a = state.aliceCount, b2 = state.boss.count;
+        pill(W / 2 - 170, 10, 340, 46, "rgba(30,14,48,.82)");
+        ctx.font = "800 15px 'Baloo 2', 'Trebuchet MS', sans-serif";
+        ctx.fillStyle = "#f6c719"; ctx.fillText("ALICE", W / 2 - 112, 38);
+        ctx.fillStyle = "#d6b4ff"; ctx.fillText("TOMMASO", W / 2 + 112, 38);
+        ctx.font = "800 30px 'Baloo 2', 'Trebuchet MS', sans-serif";
+        ctx.fillStyle = a >= b2 ? "#f6c719" : "#fdf6d8"; ctx.fillText(a, W / 2 - 40, 44);
+        ctx.fillStyle = "#fdf6d8"; ctx.fillText("–", W / 2, 40);
+        ctx.fillStyle = b2 > a ? "#d6b4ff" : "#fdf6d8"; ctx.fillText(b2, W / 2 + 40, 44);
+      } else if (L.quota) {
+        // barra dell'obiettivo
+        const k = Math.min(1, state.roundScore / L.quota), done = k >= 1;
+        pill(W / 2 - 160, 12, 320, 30, "rgba(18,61,41,.82)");
+        if (k > 0) pill(W / 2 - 157, 15, Math.max(24, 314 * k), 24, done ? "#46ad5d" : "#f6c719");
+        ctx.font = "800 16px 'Baloo 2', 'Trebuchet MS', sans-serif";
+        ctx.fillStyle = done ? "#ffffff" : "#123d29";
+        ctx.lineWidth = 4; ctx.strokeStyle = done ? "#1d5a3c" : "rgba(253,246,216,.9)";
+        const txt = done ? `Obiettivo raggiunto! ${state.roundScore} / ${L.quota}` : `Obiettivo: ${state.roundScore} / ${L.quota} punti`;
+        ctx.strokeText(txt, W / 2, 33); ctx.fillText(txt, W / 2, 33);
+      }
     }
     if (state.running && state.banner > 0) {
-      const k = Math.min(1, state.banner / 0.4, (2.4 - state.banner) / 0.3);
+      const k = Math.min(1, state.banner / 0.4, (2.6 - state.banner) / 0.3);
       ctx.globalAlpha = Math.max(0, k);
       ctx.font = "800 26px 'Baloo 2', 'Trebuchet MS', sans-serif";
       ctx.lineWidth = 6; ctx.strokeStyle = "#123d29";
-      ctx.strokeText(`Livello ${state.level + 1}`, W / 2, 200); ctx.fillStyle = "#fdf6d8"; ctx.fillText(`Livello ${state.level + 1}`, W / 2, 200);
+      ctx.strokeText(state.bannerTop, W / 2, 190); ctx.fillStyle = "#fdf6d8"; ctx.fillText(state.bannerTop, W / 2, 190);
       ctx.font = "800 54px 'Baloo 2', 'Trebuchet MS', sans-serif"; ctx.lineWidth = 8;
-      ctx.strokeText(LEVELS[state.level].name, W / 2, 252); ctx.fillStyle = "#f6c719"; ctx.fillText(LEVELS[state.level].name, W / 2, 252);
+      ctx.strokeText(state.bannerMain, W / 2, 242); ctx.fillStyle = L.boss ? "#d6b4ff" : "#f6c719"; ctx.fillText(state.bannerMain, W / 2, 242);
       ctx.globalAlpha = 1;
     }
-    if (state.running && state.time < 10) {
+    if (state.running && state.time < 10 && state.banner <= 0) {
       ctx.font = "800 64px 'Baloo 2', 'Trebuchet MS', sans-serif";
       ctx.globalAlpha = 0.35 + 0.25 * Math.sin(state.time * 6);
       ctx.fillStyle = "#fdf6d8"; ctx.fillText(Math.ceil(state.time), W / 2, 220);
@@ -1141,12 +1440,12 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   }
 
   // ---------- HUD e schermate ----------
-  const o = { score: $("o-score"), time: $("o-time"), combo: $("o-combo"), best: $("o-best") };
+  const o = { score: $("o-score"), time: $("o-time"), combo: $("o-combo"), coins: $("o-coins") };
   function updateHud() {
     o.score.textContent = state.score;
     o.time.textContent = Math.ceil(state.time);
     o.combo.textContent = "×" + String(mult()).replace(".", ",");
-    o.best.textContent = Math.max(best, state.score);
+    o.coins.textContent = state.coins;
   }
   // ---------- musica di sottofondo (generata, nessun file esterno) ----------
   // 76 bpm, accordi Cmaj7 – Am7 – Fmaj7 – G6, pad morbido, basso e una melodia pentatonica tipo marimba con eco.
@@ -1220,25 +1519,158 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     music.out = music.echo = null;
   }
 
+  // ---------- svolgimento della run ----------
+  function beginRound(r) {
+    const L = LEVELS[r];
+    Object.assign(state, {
+      round: r, level: r, running: true, paused: false, over: false, phase: L.boss ? "boss" : "round",
+      roundTime: (L.boss ? BOSS_TIME : ROUND_TIME) + 5 * perk("clock"), elapsed: 0, roundScore: 0, streak: 0,
+      spawnT: 1.6, banner: 2.6, items: [], pops: [], caught: [], peels: [], monkey: null, monkeyT: 5, giantDone: false,
+      upBasket: 0, upSpeed: 0, magnet: 0, upT: 6, shields: perk("shield"), boss: null, aliceCount: 0, overtime: false,
+      bannerTop: L.boss ? "Sfida finale" : `Livello ${r + 1} · obiettivo ${L.quota} punti`,
+      bannerMain: L.boss ? "Tommaso Perla" : L.name
+    });
+    state.time = state.roundTime;
+    alice.x = L.boss ? W * 0.3 : W / 2; alice.vx = 0; alice.stun = 0; alice.slip = 0; alice.face = 1; target = null;
+    if (L.boss) {
+      state.boss = { x: W * 0.72, vx: 0, tx: W * 0.72, face: -1, stun: 0, walk: 0, happy: 0, think: 0, count: 0, caught: [], say: "", sayT: 0 };
+      say(state.boss, "Ciao Alice! Vediamo chi raccoglie più banane!", 3);
+      [392, 370, 349, 330].forEach((f, i) => setTimeout(() => beep(f, 0.22, "sawtooth", 0.06), i * 180));
+    } else {
+      [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => beep(f, 0.12, "triangle", 0.1), i * 110));
+    }
+    burst(W / 2, 200, L.boss ? ["#d6b4ff", "#ffffff", "#f6c719"] : ["#ffd23f", "#ff6f91", "#8fd3ff", "#46ad5d"], 40, 340);
+    $("btn-pause").disabled = false;
+    updateHud();
+  }
   function start() {
     musicStart();
-    $("ov-start").hidden = true; $("ov-end").hidden = true; $("ov-pause").hidden = true;
-    reset(); beep(520, 0.1); setTimeout(() => beep(780, 0.12), 100);
+    for (const id of ["ov-start", "ov-end", "ov-pause", "ov-shop"]) $(id).hidden = true;
+    Object.assign(state, fresh());
+    beginRound(0);
     cv.focus?.();
   }
-  function end() {
-    state.running = false; state.over = true; state.time = 0;
+  function endRound() {
+    state.running = false; state.time = 0;
+    const L = LEVELS[state.level];
+    if (L.boss) {
+      const a = state.aliceCount, b = state.boss.count;
+      if (a === b && !state.overtime) {           // pareggio: 10 secondi di supplementari
+        Object.assign(state, { running: true, overtime: true, roundTime: state.roundTime + 10, banner: 2.6, bannerTop: `Pareggio ${a} a ${b}!`, bannerMain: "Supplementari" });
+        say(state.boss, "Pareggio? Non ci sto!", 2.5);
+        return;
+      }
+      return finishRun(a > b ? "win" : a < b ? "lose" : "draw");
+    }
+    if (state.roundScore < L.quota) return finishRun("quota");
+    openShop();
+  }
+
+  // ---------- bottega ----------
+  let shop = null;
+  function openShop() {
+    state.phase = "shop"; $("btn-pause").disabled = true;
+    const L = LEVELS[state.level];
+    const bonus = Math.round((5 + Math.min(15, Math.floor((state.roundScore - L.quota) / 25))) * coinMult());
+    state.coins += bonus;
+    shop = { offers: rollOffers(), bought: new Set(), reroll: 4 };
+    $("s-title").textContent = `${L.name}: superato!`;
+    $("s-sub").textContent = `Obiettivo ${L.quota} punti, ne hai fatti ${state.roundScore}. Bonus: +${bonus} monete.`;
+    const next = LEVELS[state.level + 1];
+    $("btn-next").textContent = next.boss ? "Sfida Tommaso Perla" : `Avanti: ${next.name}`;
+    renderShop();
+    $("ov-shop").hidden = false;
+    [784, 988, 1175].forEach((f, i) => setTimeout(() => beep(f, 0.1, "sine", 0.1), i * 90));
+    $("btn-next").focus();
+    updateHud();
+  }
+  function rollOffers() {
+    const avail = Object.keys(PERKS).filter((id) => perk(id) < PERKS[id].max);
+    for (let i = avail.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [avail[i], avail[j]] = [avail[j], avail[i]]; }
+    return avail.slice(0, 3);
+  }
+  function renderShop() {
+    $("s-coins").textContent = state.coins;
+    const box = $("s-offers"); box.replaceChildren();
+    if (!shop.offers.length) { const p = document.createElement("p"); p.textContent = "Hai già comprato tutto quello che c'era!"; box.append(p); }
+    shop.offers.forEach((id) => {
+      const P = PERKS[id], lvl = perk(id), maxed = lvl >= P.max, bought = shop.bought.has(id);
+      const price = maxed ? 0 : P.cost[lvl];
+      const b = document.createElement("button"); b.type = "button"; b.className = "offer" + (bought ? " bought" : "");
+      b.disabled = bought || maxed || state.coins < price;
+      const cvs = document.createElement("canvas"); cvs.width = 96; cvs.height = 96;
+      const g = cvs.getContext("2d"); g.scale(2, 2); drawUpgrade(g, 24, 24, id, 0, 16);
+      const name = document.createElement("strong"); name.textContent = P.name;
+      const lv = document.createElement("span"); lv.className = "lv"; lv.textContent = bought ? `Comprato · livello ${lvl}/${P.max}` : `Livello ${lvl} → ${lvl + 1} (max ${P.max})`;
+      const d = document.createElement("span"); d.className = "desc"; d.textContent = P.desc;
+      const pr = document.createElement("span"); pr.className = "price"; pr.textContent = bought ? "Comprato" : `${price} monete`;
+      b.append(cvs, name, lv, d, pr);
+      b.addEventListener("click", () => buy(id));
+      box.append(b);
+    });
+    const rr = $("btn-reroll");
+    rr.textContent = `Cambia offerte (${shop.reroll} monete)`;
+    rr.disabled = state.coins < shop.reroll || Object.keys(PERKS).every((id) => perk(id) >= PERKS[id].max);
+    const own = $("s-owned"); own.replaceChildren();
+    const ids = Object.keys(state.perks).filter((id) => state.perks[id] > 0);
+    if (ids.length) {
+      const h = document.createElement("span"); h.className = "own-h"; h.textContent = "Nello zaino:"; own.append(h);
+      ids.forEach((id) => { const s2 = document.createElement("span"); s2.className = "chip"; s2.textContent = `${PERKS[id].name} ${state.perks[id]}/${PERKS[id].max}`; own.append(s2); });
+    }
+    updateHud();
+  }
+  function buy(id) {
+    const P = PERKS[id], lvl = perk(id);
+    if (lvl >= P.max || shop.bought.has(id) || state.coins < P.cost[lvl]) return;
+    state.coins -= P.cost[lvl]; state.perks[id] = lvl + 1; state.bought++;
+    shop.bought.add(id);
+    [660, 880, 1320].forEach((f, i) => setTimeout(() => beep(f, 0.08, "triangle", 0.1), i * 60));
+    renderShop();
+  }
+  $("btn-reroll").addEventListener("click", () => {
+    if (state.coins < shop.reroll) return;
+    state.coins -= shop.reroll; shop.reroll += 2; shop.offers = rollOffers(); shop.bought = new Set();
+    beep(500, 0.1, "triangle", 0.08, 300); renderShop();
+  });
+  $("btn-next").addEventListener("click", () => {
+    $("ov-shop").hidden = true;
+    beginRound(state.level + 1);
+  });
+
+  // ---------- fine della run ----------
+  function finishRun(kind) {
+    state.running = false; state.over = true; state.phase = "end"; state.time = 0;
+    $("btn-pause").disabled = true;
+    const L = LEVELS[state.level];
+    const titles = {
+      quota: "Obiettivo mancato!",
+      win: "Hai battuto Tommaso Perla!",
+      lose: "Tommaso Perla ha vinto!",
+      draw: "Pareggio con Tommaso Perla!"
+    };
+    let sub = "";
+    if (kind === "quota") sub = `${L.name}: servivano ${L.quota} punti, ne hai fatti ${state.roundScore}. Compra upgrade migliori e riprova!`;
+    else {
+      const a = state.aliceCount, b = state.boss.count;
+      if (kind === "win") { state.score += 500; sub = `${a} banane contro ${b}. Bonus vittoria: +500 punti!`; say(state.boss, "Va bene, hai vinto tu...", 4); }
+      else if (kind === "lose") { sub = `${b} banane contro le tue ${a}. Ci vuole una run più forte!`; say(state.boss, "Te l'avevo detto: sono il re delle banane!", 4); }
+      else sub = `${a} banane a testa, anche dopo i supplementari.`;
+    }
     const isRecord = state.score > best;
     if (isRecord) { best = state.score; store.set("alice-best", best); }
+    $("e-title").textContent = titles[kind];
+    $("e-sub").textContent = sub;
     $("e-score").textContent = state.score + " punti";
     $("e-record").hidden = !isRecord;
     $("e-yellow").textContent = state.yellow;
     $("e-black").textContent = state.black;
     $("e-gold").textContent = state.gold;
-    $("e-level").textContent = `${state.level + 1} · ${LEVELS[state.level].name}`;
+    $("e-level").textContent = L.boss ? "Sfida finale" : `${state.level + 1} · ${L.name}`;
     $("e-long").textContent = state.longest ? state.longest + " cm" : "–";
     $("e-streak").textContent = state.bestStreak;
-    $("e-ups").textContent = state.ups;
+    $("e-ups").textContent = state.bought;
+    $("e-boss-row").hidden = $("e-boss").hidden = !L.boss;
+    if (L.boss) $("e-boss").textContent = `${state.aliceCount} – ${state.boss.count}`;
     $("ov-end").hidden = false;
     const board = loadBoard();
     const qualifies = state.score > 0 && (board.length < 5 || state.score > board[board.length - 1].score);
@@ -1247,7 +1679,8 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     if (qualifies) { $("i-name").value = store.get("alice-name", ""); }
     renderBoard($("board-end"), board, -1);
     updateHud();
-    beep(660, 0.12); setTimeout(() => beep(520, 0.12), 130); setTimeout(() => beep(isRecord ? 990 : 400, 0.25), 260);
+    if (kind === "win") { burst(W / 2, 200, ["#ffd23f", "#ff6f91", "#8fd3ff", "#46ad5d", "#ffffff"], 80, 420); [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => beep(f, 0.16, "triangle", 0.11), i * 120)); }
+    else { beep(660, 0.12); setTimeout(() => beep(520, 0.12), 130); setTimeout(() => beep(390, 0.3), 260); }
     (qualifies ? $("i-name") : $("btn-again")).focus();
   }
   // classifica locale (resta in questo browser)
@@ -1315,11 +1748,11 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
 
   // icone delle regole
   function icon(id, fn) { const c = $(id).getContext("2d"); c.scale(2, 2); fn(c); }
-  icon("r-yellow", (c) => drawBanana(c, 27, 14, 13, false, 0.15, 3));
-  icon("r-black", (c) => drawBanana(c, 27, 14, 13, true, 0.15, 5));
+  icon("r-yellow", (c) => { drawBanana(c, 27, 6, 11, false, 0.15, 3); drawBanana(c, 27, 20, 11, true, 0.15, 5); });
   icon("r-coco", (c) => drawCoconut(c, 27, 18, 13, 0.4));
-  icon("r-gold", (c) => drawBanana(c, 27, 14, 13, "gold", 0.15, 4));
-  icon("r-giant", (c) => drawBanana(c, 27, 10, 15, false, 0.1, 6));
+  icon("r-gold", (c) => { drawBanana(c, 27, 4, 10, "gold", 0.15, 4); drawBanana(c, 27, 16, 15, false, 0.1, 6); });
+  icon("r-shop", (c) => { drawUpgrade(c, 14, 18, "coin", 0, 12); drawUpgrade(c, 40, 18, "lens", 0, 12); });
+  icon("r-boss", (c) => { c.save(); c.scale(0.24, 0.24); c.translate(0, -GROUND + 145); drawTommaso(c, { x: 112, vx: 0, face: 1, stun: 0, walk: 0, happy: 0, caught: [] }); c.restore(); });
   icon("r-up", (c) => { drawUpgrade(c, 14, 18, "basket", 0, 12); drawUpgrade(c, 40, 18, "magnet", 0, 12); });
   icon("r-peel", (c) => drawPeel(c, 27, 22, 0.9, 0));
   icon("r-monkey", (c) => { c.save(); c.scale(0.5, 0.5); c.translate(0, -GROUND + 70); drawMonkey(c, { x: 54, dir: 1, vx: 0, carry: { cm: 12, variant: false, seed: 1 } }, 0); c.restore(); });
