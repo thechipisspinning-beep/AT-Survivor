@@ -99,7 +99,7 @@ button {
 button:hover { filter: brightness(1.05); }
 button:active { transform: translateY(2px); box-shadow: 0 2px 0 #b8900a; }
 button:focus-visible { outline: 3px solid var(--sun); outline-offset: 3px; }
-.tools { display: flex; gap: 8px; }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; }
 .tools button { font-size: .9rem; padding: 6px 14px; background: rgba(253,246,216,.14); color: var(--paper); box-shadow: none; border: 2px solid rgba(253,246,216,.3); }
 .rules { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 195px), 1fr)); gap: 10px; }
 .rule { display: flex; gap: 10px; align-items: center; background: rgba(10,34,22,.4); border-radius: 12px; padding: 8px 10px; min-width: 0; }
@@ -128,7 +128,8 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     </div>
     <div class="tools">
       <button id="btn-pause" type="button" aria-label="Pausa">Pausa</button>
-      <button id="btn-sound" type="button" aria-pressed="true">Audio: sì</button>
+      <button id="btn-music" type="button" aria-pressed="true">Musica: sì</button>
+      <button id="btn-sound" type="button" aria-pressed="true">Effetti: sì</button>
     </div>
   </header>
 
@@ -146,7 +147,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
       <div class="card">
         <h2>Aiuta Alice a riempire il cesto!</h2>
         <p>Tre livelli da 30 secondi: la piantagione, il mercato e la spiaggia. Più è lunga la banana, più punti vale: le nere valgono il doppio, quelle d'oro il triplo.</p>
-        <p>Attenta a noci di cocco, bucce e alla scimmia ladra!</p>
+        <p>Prendi le bolle upgrade per allargare il cesto, correre più veloce o attirare le banane con la calamita. Attenta a noci di cocco, bucce e alla scimmia ladra!</p>
         <button id="btn-start" type="button">Gioca</button>
         <div id="board-start-wrap" hidden><h3>Classifica</h3><ol class="board" id="board-start"></ol></div>
       </div>
@@ -171,6 +172,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
           <dt>Livello raggiunto</dt><dd id="e-level">1</dd>
           <dt>La più lunga</dt><dd id="e-long">–</dd>
           <dt>Serie migliore</dt><dd id="e-streak">0</dd>
+          <dt>Upgrade presi</dt><dd id="e-ups">0</dd>
         </dl>
         <form class="namerow" id="f-name" hidden>
           <label for="i-name">Sei in classifica! Nome:</label>
@@ -191,6 +193,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     <div class="rule"><canvas id="r-giant" width="108" height="72"></canvas><p><strong>Gigante</strong>: una per livello, 48 cm a 4 punti per cm.</p></div>
     <div class="rule"><canvas id="r-coco" width="108" height="72"></canvas><p><strong>Cocco</strong>: Alice resta stordita 1 secondo.</p></div>
     <div class="rule"><canvas id="r-peel" width="108" height="72"></canvas><p><strong>Buccia</strong>: resta a terra; se Alice ci corre sopra, scivola.</p></div>
+    <div class="rule"><canvas id="r-up" width="108" height="72"></canvas><p><strong>Bolle upgrade</strong>: cesto più largo (fino a 3 volte), scarpe veloci (2 volte), calamita per 8 secondi.</p></div>
     <div class="rule"><canvas id="r-monkey" width="108" height="72"></canvas><p><strong>Scimmia</strong>: dal mercato in poi ruba l'ultima banana del cesto. Scappale!</p></div>
   </div>
   <p class="keys">Muovi Alice con <kbd>←</kbd> <kbd>→</kbd> o <kbd>A</kbd> <kbd>D</kbd>, oppure trascina col dito o col mouse sul campo. <kbd>P</kbd> mette in pausa. Ogni 5 banane di fila il moltiplicatore sale (fino a ×3); una banana persa lo azzera.</p>
@@ -229,10 +232,17 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
 
   // ---------- audio ----------
   let actx = null, soundOn = store.get("alice-sound", true);
+  function audio() {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      return actx;
+    } catch { return null; }
+  }
   function beep(freq, dur = 0.09, type = "triangle", vol = 0.12, slide = 0) {
     if (!soundOn) return;
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audio()) return;
       const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
       o.type = type; o.frequency.setValueAtTime(freq, t);
       if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t + dur);
@@ -648,6 +658,8 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   const alice = { x: W / 2, vx: 0, face: 1, stun: 0, slip: 0, walk: 0, happy: 0 };
   const ALICE_S = 1.22;                         // scala del personaggio
   const BASKET_W = 96, BASKET_DY = 92, BASKET_Y = GROUND - BASKET_DY * ALICE_S;
+  const MAX_UP = { basket: 3, speed: 2 };
+  const basketW = () => BASKET_W * (1 + 0.22 * (state.upBasket || 0));   // larghezza del cesto con gli upgrade
   const SKIN = "#fde6da", SKIN_SH = "#f3c8b6";
   function shape(c, fill, path, lw = 2.5) { c.fillStyle = fill; c.beginPath(); path(); c.fill(); c.strokeStyle = OUT; c.lineWidth = lw; c.stroke(); }
   function drawAlice(c) {
@@ -742,13 +754,18 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
         c.beginPath(); c.moveTo(m + 8, hy + 8); c.lineTo(m + 10, hy + 11); c.stroke();
       }
     }
-    // cesto
-    drawBasket(c, 0, GROUND - BASKET_DY);
+    // cesto (si allarga con gli upgrade)
+    const bw = basketW();
+    if (state.magnet > 0) {
+      c.strokeStyle = `rgba(255,111,145,${0.35 + 0.25 * Math.sin(performance.now() / 90)})`; c.lineWidth = 3;
+      for (let k = 0; k < 3; k++) { c.beginPath(); c.arc(0, GROUND - BASKET_DY - 10, bw / 2 + 8 + k * 12, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke(); }
+    }
+    drawBasket(c, 0, GROUND - BASKET_DY, bw);
     // braccia cicciottelle che reggono il cesto
     [[-1, -30], [1, 30]].forEach(([s, sx]) => {
-      c.strokeStyle = OUT; c.lineWidth = 16; c.beginPath(); c.moveTo(sx, y - 86); c.quadraticCurveTo(sx + s * 18, y - 84, s * 47, y - 88); c.stroke();
-      c.strokeStyle = SKIN; c.lineWidth = 11.5; c.beginPath(); c.moveTo(sx, y - 86); c.quadraticCurveTo(sx + s * 18, y - 84, s * 47, y - 88); c.stroke();
-      shape(c, SKIN, () => c.arc(s * 48, y - 89, 7, 0, Math.PI * 2), 2);
+      c.strokeStyle = OUT; c.lineWidth = 16; c.beginPath(); c.moveTo(sx, y - 86); c.quadraticCurveTo(sx + s * 18, y - 84, s * (bw / 2 - 1), y - 88); c.stroke();
+      c.strokeStyle = SKIN; c.lineWidth = 11.5; c.beginPath(); c.moveTo(sx, y - 86); c.quadraticCurveTo(sx + s * 18, y - 84, s * (bw / 2 - 1), y - 88); c.stroke();
+      shape(c, SKIN, () => c.arc(s * bw / 2, y - 89, 7, 0, Math.PI * 2), 2);
     });
     // maniche
     shape(c, "#ffd84d", () => c.ellipse(-31, y - 86, 10, 9, -0.3, 0, Math.PI * 2), 2);
@@ -765,12 +782,12 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); }
     c.closePath(); c.fill();
   }
-  function drawBasket(c, x, y) {
-    const w = BASKET_W, h = 36;
-    const shown = Math.min(state.caught.length, 7);
+  function drawBasket(c, x, y, w = BASKET_W) {
+    const h = 36;
+    const shown = Math.min(state.caught.length, Math.round(7 * w / BASKET_W));
     for (let i = 0; i < shown; i++) {
       const b = state.caught[state.caught.length - 1 - i];
-      drawBanana(c, x - 30 + i * 10, y + 4 - (i % 2) * 5, Math.min(b.cm, 18), b.variant, -0.3 + i * 0.12, b.seed);
+      drawBanana(c, x - w * 0.31 + i * 10, y + 4 - (i % 2) * 5, Math.min(b.cm, 18), b.variant, -0.3 + i * 0.12, b.seed);
     }
     const wg = c.createLinearGradient(0, y, 0, y + h);
     wg.addColorStop(0, "#d39a55"); wg.addColorStop(1, "#9c672f");
@@ -779,7 +796,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     c.save(); c.clip();
     c.strokeStyle = "rgba(110,65,25,.75)"; c.lineWidth = 2;
     for (let i = 1; i < 5; i++) { const yy = y + i * h / 5; c.beginPath(); c.moveTo(x - w / 2, yy); c.lineTo(x + w / 2, yy); c.stroke(); }
-    for (let i = -5; i <= 5; i++) for (let r = 0; r < 5; r++) {
+    for (let i = -Math.ceil(w / 18); i <= Math.ceil(w / 18); i++) for (let r = 0; r < 5; r++) {
       if ((i + r) % 2) continue;
       c.fillStyle = "rgba(255,225,170,.28)"; c.fillRect(x + i * 9 - 3, y + r * h / 5 + 1.5, 7, h / 5 - 3);
     }
@@ -792,7 +809,8 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   const fresh = () => ({
     running: false, paused: false, over: false, time: GAME_TIME, elapsed: 0, score: 0, streak: 0, bestStreak: 0,
     spawnT: 0, items: [], pops: [], caught: [], peels: [], monkey: null, monkeyT: 5,
-    level: 0, banner: 0, giantDone: false, yellow: 0, black: 0, gold: 0, longest: 0
+    level: 0, banner: 0, giantDone: false, yellow: 0, black: 0, gold: 0, longest: 0,
+    upBasket: 0, upSpeed: 0, magnet: 0, upT: 5, ups: 0
   });
   const state = fresh();
   let best = store.get("alice-best", 0);
@@ -833,6 +851,60 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     addPop(W / 2, 150, "Arriva la banana gigante!", "#f6c719"); beep(330, 0.3, "sine", 0.12, 300);
   }
 
+  const UPGRADES = {
+    basket: { label: "Cesto più largo!", color: "#ffd23f" },
+    speed: { label: "Scarpe veloci!", color: "#8fd3ff" },
+    magnet: { label: "Calamita per 8 secondi!", color: "#ff8fb1" }
+  };
+  function spawnUpgrade() {
+    const pool = [];
+    if (state.upBasket < MAX_UP.basket) pool.push("basket", "basket");
+    if (state.upSpeed < MAX_UP.speed) pool.push("speed");
+    pool.push("magnet");
+    const type = pool[Math.floor(Math.random() * pool.length)];
+    state.items.push({ kind: "up", type, x: 80 + Math.random() * (W - 160), y: -30, vy: 70, rot: 0, spin: 0 });
+  }
+  function applyUpgrade(it) {
+    if (it.type === "basket") state.upBasket = Math.min(MAX_UP.basket, state.upBasket + 1);
+    else if (it.type === "speed") state.upSpeed = Math.min(MAX_UP.speed, state.upSpeed + 1);
+    else state.magnet = 8;
+    state.ups++;
+    const u = UPGRADES[it.type];
+    addPop(alice.x, BASKET_Y - 40, u.label, u.color);
+    burst(alice.x, BASKET_Y, [u.color, "#ffffff", "#fdf6d8"], 28, 300);
+    [523, 784, 1046, 1318].forEach((f, i) => setTimeout(() => beep(f, 0.09, "sine", 0.1), i * 70));
+  }
+  function drawUpgrade(c, x, y, type, t, r = 22) {
+    c.save(); c.translate(x, y); c.scale(r / 22, r / 22); r = 22;
+    const glow = c.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.5);
+    glow.addColorStop(0, "rgba(255,255,255,.5)"); glow.addColorStop(1, "rgba(255,255,255,0)");
+    c.fillStyle = glow; c.beginPath(); c.arc(0, 0, r * 1.5, 0, Math.PI * 2); c.fill();
+    c.fillStyle = "rgba(220,245,255,.55)"; c.strokeStyle = "#ffffff"; c.lineWidth = 2.5;
+    c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fill(); c.stroke();
+    c.lineCap = "round"; c.lineJoin = "round";
+    if (type === "basket") {
+      c.fillStyle = "#c28a48"; c.strokeStyle = OUT; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(-14, -3); c.lineTo(14, -3); c.lineTo(10, 9); c.lineTo(-10, 9); c.closePath(); c.fill(); c.stroke();
+      c.beginPath(); c.moveTo(-12, 3); c.lineTo(12, 3); c.stroke();
+      // frecce che indicano l'allargamento
+      c.strokeStyle = "#1d5a3c"; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(-6, -10); c.lineTo(-16, -10); c.moveTo(-12, -14); c.lineTo(-16, -10); c.lineTo(-12, -6);
+      c.moveTo(6, -10); c.lineTo(16, -10); c.moveTo(12, -14); c.lineTo(16, -10); c.lineTo(12, -6); c.stroke();
+    } else if (type === "speed") {
+      c.fillStyle = "#e64a3b"; c.strokeStyle = OUT; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(-12, 8); c.lineTo(-10, -6); c.lineTo(-2, -6); c.quadraticCurveTo(0, 2, 13, 3); c.quadraticCurveTo(15, 8, 12, 9); c.closePath(); c.fill(); c.stroke();
+      c.fillStyle = "#fff"; c.fillRect(-12, 6, 25, 3);
+      c.fillStyle = "#ffffff"; c.strokeStyle = OUT; c.lineWidth = 1.2;
+      c.beginPath(); c.moveTo(-10, -4); c.quadraticCurveTo(-20, -14, -14, -16); c.quadraticCurveTo(-12, -10, -8, -8); c.closePath(); c.fill(); c.stroke();
+    } else {
+      c.strokeStyle = OUT; c.lineWidth = 9; c.beginPath(); c.arc(0, -2, 9, Math.PI, 0); c.moveTo(-9, -2); c.lineTo(-9, 8); c.moveTo(9, -2); c.lineTo(9, 8); c.stroke();
+      c.strokeStyle = "#e64a3b"; c.lineWidth = 6; c.beginPath(); c.arc(0, -2, 9, Math.PI, 0); c.moveTo(-9, -2); c.lineTo(-9, 5); c.moveTo(9, -2); c.lineTo(9, 5); c.stroke();
+      c.strokeStyle = "#d9dde3"; c.lineWidth = 6; c.lineCap = "butt"; c.beginPath(); c.moveTo(-9, 5); c.lineTo(-9, 10); c.moveTo(9, 5); c.lineTo(9, 10); c.stroke();
+    }
+    c.fillStyle = "rgba(255,255,255,.8)"; c.beginPath(); c.ellipse(-r * 0.45, -r * 0.5, r * 0.22, r * 0.12, -0.6, 0, Math.PI * 2); c.fill();
+    c.restore();
+  }
+
   function addPop(x, y, text, color) { state.pops.push({ x, y, text, color, t: 0 }); }
 
   function catchItem(it) {
@@ -841,6 +913,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
       addPop(alice.x, BASKET_Y - 30, "Bonk!", "#fdf6d8"); beep(160, 0.25, "square", 0.1, -90);
       return;
     }
+    if (it.kind === "up") { applyUpgrade(it); return; }
     if (it.kind === "peel") {
       addPop(alice.x, BASKET_Y - 24, "Bleah, una buccia", "#fdf6d8"); beep(240, 0.12, "sawtooth", 0.05, -80);
       return;
@@ -924,7 +997,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     if (!state.giantDone && state.elapsed - lvl * LEVEL_TIME > 13) { state.giantDone = true; spawnGiant(); }
 
     // Alice
-    const MAX = 430;
+    const MAX = 430 * (1 + 0.18 * state.upSpeed);
     let want = 0;
     if (alice.stun > 0) { alice.stun -= dt; }
     else if (alice.slip > 0) { alice.slip -= dt; want = alice.vx; if (alice.slip <= 0) alice.vx *= 0.3; }
@@ -934,7 +1007,8 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
       if (target !== null && !want) { const d = target - alice.x; want = Math.abs(d) < 4 ? 0 : Math.sign(d) * Math.min(MAX, Math.abs(d) * 9); }
     }
     alice.vx += (want - alice.vx) * Math.min(1, dt * 14);
-    alice.x = Math.max(BASKET_W * ALICE_S / 2, Math.min(W - BASKET_W * ALICE_S / 2, alice.x + alice.vx * dt));
+    const half = basketW() * ALICE_S / 2;
+    alice.x = Math.max(half, Math.min(W - half, alice.x + alice.vx * dt));
     if (Math.abs(alice.vx) > 15) { alice.face = Math.sign(alice.vx); alice.walk += dt * 16; }
     if (alice.happy > 0) alice.happy -= dt;
     // bucce a terra
@@ -950,6 +1024,10 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
 
     // generazione
     state.spawnT -= dt;
+    // bolle upgrade
+    if (state.magnet > 0) state.magnet = Math.max(0, state.magnet - dt);
+    state.upT -= dt;
+    if (state.upT <= 0 && state.banner < 1.2) { spawnUpgrade(); state.upT = 10 + Math.random() * 5; }
     if (state.spawnT <= 0 && state.banner < 1.2) { spawn(); state.spawnT = Math.max(0.4, 0.95 - (state.elapsed - state.level * LEVEL_TIME) * 0.01 - state.level * 0.08) * (0.75 + Math.random() * 0.5); }
 
     // oggetti
@@ -958,9 +1036,11 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
       it.vy += (it.giant ? 6 : 40) * dt; it.y += it.vy * dt; it.rot += it.spin * dt;
       if (it.giant) it.rot = 0.15 + Math.sin(it.y / 40) * 0.25;
       if (it.kind === "banana") { it.sway += dt * 2.5; it.x += Math.sin(it.sway) * 18 * dt; }
+      if (it.kind === "up") { it.vy = Math.min(it.vy, 95); it.x += Math.sin(it.y / 30) * 30 * dt; }
+      if (state.magnet > 0 && it.kind === "banana" && it.y > 120 && it.y < BASKET_Y) it.x += (alice.x - it.x) * Math.min(1, dt * 2.8);
       if (it.variant === "gold" && Math.random() < dt * 25) sparks.push({ x: it.x + (Math.random() - 0.5) * 30, y: it.y, vx: 0, vy: -20, t: 0, life: 0.5, r: 2, col: "#fff6b0", star: true });
       const top = BASKET_Y + 4;
-      if (prevY < top && it.y >= top && Math.abs(it.x - alice.x) < BASKET_W * ALICE_S / 2 + (it.kind === "coco" ? 6 : 4)) {
+      if (prevY < top && it.y >= top && Math.abs(it.x - alice.x) < basketW() * ALICE_S / 2 + (it.kind === "coco" ? 6 : 4)) {
         it.done = true; catchItem(it);
       } else if (it.y > GROUND + 10) {
         it.done = true;
@@ -986,11 +1066,12 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     for (const it of state.items) {
       const k = Math.max(0, Math.min(1, it.y / GROUND));
       ctx.fillStyle = `rgba(60,35,15,${0.08 + k * 0.22})`;
-      ctx.beginPath(); ctx.ellipse(it.x, GROUND + 4, 6 + k * (it.kind === "banana" ? it.cm * 1.1 : 12), 2 + k * 3, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(it.x, GROUND + 4, 6 + k * (it.kind === "banana" ? it.cm * 1.1 : it.kind === "up" ? 16 : 12), 2 + k * 3, 0, 0, Math.PI * 2); ctx.fill();
     }
     for (const it of state.items) {
       if (it.kind === "coco") drawCoconut(ctx, it.x, it.y, 15, it.rot);
       else if (it.kind === "peel") drawPeel(ctx, it.x, it.y, 1, it.rot);
+      else if (it.kind === "up") drawUpgrade(ctx, it.x, it.y + Math.sin(t * 4) * 3, it.type, t);
       else {
         if (it.giant) { ctx.save(); ctx.shadowColor = "rgba(255,220,80,.9)"; ctx.shadowBlur = 18 + Math.sin(t * 8) * 6; }
         drawBanana(ctx, it.x, it.y, it.cm, it.variant, it.rot, it.seed);
@@ -1016,7 +1097,21 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
       ctx.font = "800 17px 'Baloo 2', 'Trebuchet MS', sans-serif"; ctx.textAlign = "left";
       const w = ctx.measureText(label).width + 24;
       ctx.fillStyle = "rgba(18,61,41,.78)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(12, H - 38, w, 28, 14) : ctx.rect(12, H - 38, w, 28); ctx.fill();
-      ctx.fillStyle = "#fdf6d8"; ctx.fillText(label, 24, H - 18); ctx.textAlign = "center";
+      ctx.fillStyle = "#fdf6d8"; ctx.fillText(label, 24, H - 18);
+      const tags = [];
+      if (state.upBasket) tags.push(["basket", `${state.upBasket}/${MAX_UP.basket}`]);
+      if (state.upSpeed) tags.push(["speed", `${state.upSpeed}/${MAX_UP.speed}`]);
+      if (state.magnet > 0) tags.push(["magnet", `${Math.ceil(state.magnet)} s`]);
+      let tx = W - 12;
+      for (const [type, txt] of tags.reverse()) {
+        const tw = ctx.measureText(txt).width + 48;
+        tx -= tw;
+        ctx.fillStyle = "rgba(18,61,41,.78)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(tx, H - 38, tw, 28, 14) : ctx.rect(tx, H - 38, tw, 28); ctx.fill();
+        drawUpgrade(ctx, tx + 16, H - 24, type, 0, 11);
+        ctx.fillStyle = "#fdf6d8"; ctx.fillText(txt, tx + 32, H - 18);
+        tx -= 8;
+      }
+      ctx.textAlign = "center";
     }
     if (state.running && state.banner > 0) {
       const k = Math.min(1, state.banner / 0.4, (2.4 - state.banner) / 0.3);
@@ -1053,7 +1148,80 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     o.combo.textContent = "×" + String(mult()).replace(".", ",");
     o.best.textContent = Math.max(best, state.score);
   }
+  // ---------- musica di sottofondo (generata, nessun file esterno) ----------
+  // 76 bpm, accordi Cmaj7 – Am7 – Fmaj7 – G6, pad morbido, basso e una melodia pentatonica tipo marimba con eco.
+  const music = { on: store.get("alice-music", true), timer: null, out: null, echo: null, next: 0, step: 0 };
+  const EIGHTH = 60 / 76 / 2;
+  const CHORDS = [[48, 55, 59, 64], [45, 52, 55, 60], [41, 48, 52, 57], [43, 50, 55, 59]];
+  const PHRASES = [
+    [76, null, 79, null, 76, 74, null, 72,  69, null, 72, null, 74, null, null, null,  72, null, 69, null, 67, null, 69, 72,  74, null, 71, null, 67, null, null, null],
+    [72, 74, 76, null, 79, null, 76, null,  81, null, 79, 76, null, 74, null, null,  77, null, 76, 72, null, 69, null, 72,  71, null, 74, null, 79, null, null, null],
+    [null, null, 84, null, 81, null, 79, null,  76, null, null, 79, 76, null, 72, null,  69, null, 72, null, 76, null, 74, null,  74, 72, 71, null, 67, null, null, null]
+  ];
+  const mf = (m) => 440 * Math.pow(2, (m - 69) / 12);
+  function tone(m, t, dur, type, vol, attack, dest) {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type = type; o.frequency.value = mf(m);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(dest); o.start(t); o.stop(t + dur + 0.05);
+  }
+  function scheduleMusic() {
+    if (!actx || !music.out) return;
+    const now = actx.currentTime;
+    if (music.next < now - 0.2) music.next = now + 0.05;      // dopo un rallentamento della scheda riparte pulita
+    while (music.next < now + 0.3) {
+      const t = music.next, st = music.step, bar = Math.floor(st / 8) % 4, e = st % 8;
+      const chord = CHORDS[bar];
+      if (e === 0) {
+        chord.forEach((m, i) => tone(m + 12, t, EIGHTH * 8 + 0.6, i % 2 ? "sine" : "triangle", 0.035, 0.9, music.out));
+        tone(chord[0] - 12, t, EIGHTH * 3.5, "triangle", 0.16, 0.02, music.out);
+      }
+      if (e === 4) tone(chord[0] - 5, t, EIGHTH * 3, "triangle", 0.1, 0.02, music.out);
+      const phrase = PHRASES[Math.floor(st / 32) % PHRASES.length];
+      const n = phrase[st % 32];
+      if (n) {
+        tone(n, t, 0.9, "sine", 0.11, 0.004, music.echo);
+        tone(n + 12, t, 0.25, "sine", 0.025, 0.003, music.echo);
+      }
+      // piccolo "shaker" morbido sui tempi deboli
+      if (e % 2 === 1) {
+        const len = Math.floor(actx.sampleRate * 0.05), buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+        const src = actx.createBufferSource(), hp = actx.createBiquadFilter(), g = actx.createGain();
+        src.buffer = buf; hp.type = "highpass"; hp.frequency.value = 6000; g.gain.value = 0.025;
+        src.connect(hp).connect(g).connect(music.out); src.start(t);
+      }
+      music.step++; music.next += EIGHTH;
+    }
+  }
+  function musicStart() {
+    if (!music.on || music.timer || !audio()) return;
+    const master = actx.createGain(), lp = actx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.value = 2600;
+    master.gain.setValueAtTime(0.0001, actx.currentTime);
+    master.gain.linearRampToValueAtTime(0.55, actx.currentTime + 2.5);
+    lp.connect(master).connect(actx.destination);
+    // eco per la melodia
+    const echo = actx.createGain(), dl = actx.createDelay(2), fb = actx.createGain(), wet = actx.createGain();
+    dl.delayTime.value = EIGHTH * 3; fb.gain.value = 0.32; wet.gain.value = 0.35;
+    echo.connect(lp); echo.connect(dl); dl.connect(fb).connect(dl); dl.connect(wet).connect(lp);
+    music.out = lp; music.echo = echo; music.master = master;
+    music.next = actx.currentTime + 0.1;
+    music.timer = setInterval(scheduleMusic, 60); scheduleMusic();
+  }
+  function musicStop() {
+    if (!music.timer) return;
+    clearInterval(music.timer); music.timer = null;
+    const m = music.master, t = actx.currentTime;
+    m.gain.cancelScheduledValues(t); m.gain.setValueAtTime(m.gain.value, t); m.gain.linearRampToValueAtTime(0.0001, t + 0.6);
+    setTimeout(() => { try { m.disconnect(); } catch {} }, 900);
+    music.out = music.echo = null;
+  }
+
   function start() {
+    musicStart();
     $("ov-start").hidden = true; $("ov-end").hidden = true; $("ov-pause").hidden = true;
     reset(); beep(520, 0.1); setTimeout(() => beep(780, 0.12), 100);
     cv.focus?.();
@@ -1070,6 +1238,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     $("e-level").textContent = `${state.level + 1} · ${LEVELS[state.level].name}`;
     $("e-long").textContent = state.longest ? state.longest + " cm" : "–";
     $("e-streak").textContent = state.bestStreak;
+    $("e-ups").textContent = state.ups;
     $("ov-end").hidden = false;
     const board = loadBoard();
     const qualifies = state.score > 0 && (board.length < 5 || state.score > board[board.length - 1].score);
@@ -1121,6 +1290,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
     state.paused = !state.paused;
     $("ov-pause").hidden = !state.paused;
     $("btn-pause").textContent = state.paused ? "Riprendi" : "Pausa";
+    state.paused ? musicStop() : musicStart();
     if (state.paused) $("btn-resume").focus();
   }
   $("btn-start").addEventListener("click", start);
@@ -1128,9 +1298,20 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   $("btn-resume").addEventListener("click", togglePause);
   $("btn-pause").addEventListener("click", togglePause);
   const sb = $("btn-sound");
-  function syncSound() { sb.textContent = "Audio: " + (soundOn ? "sì" : "no"); sb.setAttribute("aria-pressed", String(soundOn)); }
+  function syncSound() {
+    sb.textContent = "Effetti: " + (soundOn ? "sì" : "no"); sb.setAttribute("aria-pressed", String(soundOn));
+    mb.textContent = "Musica: " + (music.on ? "sì" : "no"); mb.setAttribute("aria-pressed", String(music.on));
+  }
+  const mb = $("btn-music");
+  mb.addEventListener("click", () => {
+    music.on = !music.on; store.set("alice-music", music.on); syncSound();
+    if (music.on && !state.paused) musicStart(); else musicStop();
+  });
   sb.addEventListener("click", () => { soundOn = !soundOn; store.set("alice-sound", soundOn); syncSound(); });
-  document.addEventListener("visibilitychange", () => { if (document.hidden && state.running && !state.paused) togglePause(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { if (state.running && !state.paused) togglePause(); else musicStop(); }
+    else if (!state.running && actx) musicStart();
+  });
 
   // icone delle regole
   function icon(id, fn) { const c = $(id).getContext("2d"); c.scale(2, 2); fn(c); }
@@ -1139,6 +1320,7 @@ kbd { font-family: var(--body); font-weight: 800; background: rgba(253,246,216,.
   icon("r-coco", (c) => drawCoconut(c, 27, 18, 13, 0.4));
   icon("r-gold", (c) => drawBanana(c, 27, 14, 13, "gold", 0.15, 4));
   icon("r-giant", (c) => drawBanana(c, 27, 10, 15, false, 0.1, 6));
+  icon("r-up", (c) => { drawUpgrade(c, 14, 18, "basket", 0, 12); drawUpgrade(c, 40, 18, "magnet", 0, 12); });
   icon("r-peel", (c) => drawPeel(c, 27, 22, 0.9, 0));
   icon("r-monkey", (c) => { c.save(); c.scale(0.5, 0.5); c.translate(0, -GROUND + 70); drawMonkey(c, { x: 54, dir: 1, vx: 0, carry: { cm: 12, variant: false, seed: 1 } }, 0); c.restore(); });
 
