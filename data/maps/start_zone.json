@@ -1,0 +1,60 @@
+{
+	"id": "start_zone",
+	"comment": "Zona iniziale fatta a mano: valle con fiume, collina a nord-ovest, rovine di un paese a sud, vecchi campi vicino al punto di partenza.",
+	"size": [96, 96],
+	"base": {"terrain": "grass", "level": 1},
+	"shapes": [
+		{"shape": "rect", "rect": [4, 68, 28, 24], "terrain": "dry_grass"},
+		{"shape": "circle", "center": [16, 76], "radius": 9, "terrain": "dry_grass"},
+
+		{"shape": "rect", "rect": [6, 6, 28, 20], "level": 2},
+		{"shape": "circle", "center": [20, 16], "radius": 9, "level": 3, "terrain": "rock"},
+		{"shape": "circle", "center": [14, 12], "radius": 4, "level": 4, "terrain": "rock"},
+		{"shape": "rect", "rect": [30, 8, 6, 12], "level": 2, "terrain": "dry_grass"},
+
+		{"shape": "path", "points": [[72, -2], [70, 14], [64, 30], [66, 46], [60, 64], [62, 80], [58, 98]], "width": 9, "terrain": "sand"},
+		{"shape": "path", "points": [[72, -2], [70, 14], [64, 30], [66, 46], [60, 64], [62, 80], [58, 98]], "width": 7, "terrain": "shallow_water", "level": 0},
+		{"shape": "path", "points": [[72, -2], [70, 14], [64, 30], [66, 46], [60, 64], [62, 80], [58, 98]], "width": 4, "terrain": "water", "level": 0},
+		{"shape": "circle", "center": [80, 66], "radius": 6, "terrain": "sand"},
+		{"shape": "circle", "center": [80, 66], "radius": 4.5, "terrain": "water", "level": 0},
+
+		{"shape": "rect", "rect": [36, 34, 12, 8], "terrain": "soil"},
+		{"shape": "rect", "rect": [36, 43, 8, 5], "terrain": "soil"},
+
+		{"shape": "path", "points": [[-2, 62], [20, 61], [40, 60], [56, 62]], "width": 2.5, "terrain": "concrete"},
+		{"shape": "path", "points": [[46, 60], [46, 76], [44, 94]], "width": 2.0, "terrain": "concrete"},
+		{"shape": "rect", "rect": [36, 64, 8, 6], "terrain": "concrete"},
+		{"shape": "rect", "rect": [48, 66, 6, 8], "terrain": "concrete"},
+		{"shape": "rect", "rect": [34, 74, 10, 7], "terrain": "concrete"},
+		{"shape": "rect", "rect": [49, 78, 7, 6], "terrain": "concrete"}
+	],
+	"spawn": [44, 50],
+	"props": [
+		{"kind": "ruin_wall", "cell": [36, 64], "rotation": 0},
+		{"kind": "ruin_wall", "cell": [38, 64], "rotation": 0},
+		{"kind": "ruin_wall", "cell": [43, 66], "rotation": 90},
+		{"kind": "ruin_wall", "cell": [48, 66], "rotation": 90},
+		{"kind": "ruin_wall", "cell": [48, 68], "rotation": 90},
+		{"kind": "ruin_wall", "cell": [50, 73], "rotation": 0},
+		{"kind": "ruin_wall", "cell": [34, 74], "rotation": 0},
+		{"kind": "ruin_wall", "cell": [35, 74], "rotation": 0},
+		{"kind": "ruin_wall", "cell": [43, 77], "rotation": 90},
+		{"kind": "ruin_wall", "cell": [55, 80], "rotation": 90},
+		{"kind": "rubble", "cell": [40, 66]},
+		{"kind": "rubble", "cell": [51, 70]},
+		{"kind": "rubble", "cell": [38, 78]},
+		{"kind": "rubble", "cell": [52, 81]},
+		{"kind": "wreck", "cell": [24, 61], "rotation": 15},
+		{"kind": "wreck", "cell": [46, 86], "rotation": 80},
+		{"kind": "wreck", "cell": [55, 62], "rotation": -20}
+	],
+	"prop_areas": [
+		{"area": {"shape": "circle", "center": [86, 14], "radius": 16}, "kinds": ["pine", "pine", "tree"], "density": 0.42, "on": ["grass"]},
+		{"area": {"shape": "rect", "rect": [0, 28, 16, 30]}, "kinds": ["tree", "tree", "bush"], "density": 0.34, "on": ["grass"]},
+		{"area": {"shape": "circle", "center": [84, 88], "radius": 14}, "kinds": ["tree", "bush"], "density": 0.3, "on": ["grass"]},
+		{"area": {"shape": "rect", "rect": [6, 6, 30, 22]}, "kinds": ["rock", "pine"], "density": 0.12, "on": ["rock", "grass", "dry_grass"]},
+		{"area": {"shape": "rect", "rect": [4, 68, 28, 24]}, "kinds": ["bush", "rock"], "density": 0.06, "on": ["dry_grass"]},
+		{"area": {"shape": "all"}, "kinds": ["tree", "bush", "rock"], "density": 0.025, "on": ["grass"], "keep_clear_of_spawn": 8},
+		{"area": {"shape": "all"}, "kinds": ["rubble"], "density": 0.05, "on": ["concrete"]}
+	]
+}

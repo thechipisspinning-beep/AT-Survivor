@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="CalendarConfig" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://core/time/calendar_config.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+minutes_per_day = 1440
+real_seconds_per_day = 600.0
+days_per_season = 6
+seasons_per_year = 4
+start_minute_of_day = 360
+sunrise_by_season = PackedInt32Array(360, 300, 390, 450)
+sunset_by_season = PackedInt32Array(1200, 1260, 1110, 1020)
+speeds = PackedInt32Array(0, 1, 3, 10)
+max_ticks_per_frame = 60

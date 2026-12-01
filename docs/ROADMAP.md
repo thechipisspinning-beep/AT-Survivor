@@ -1,6 +1,12 @@
 # PROJECT EDEN — Roadmap per milestone
 
-> Stato: **APPROVATA** il 2026-12-01 (con precisazioni E-13…E-17) · avviate M0 e M1
+> Stato: **APPROVATA** il 2026-12-01 (con precisazioni E-13…E-17)
+>
+> | M | Stato |
+> |---|---|
+> | M0 | ✅ Chiusa il 2026-12-01: tutti i criteri verificati (CI verde: test, benchmark, build Linux/Windows/Android) |
+> | M1 | 🟡 Implementata e testata; criterio “60 fps su PC” **non verificabile in questo ambiente** (nessuna GPU) — in attesa di conferma, vedi `STATO_LAVORI.md` |
+> | M2+ | Non iniziate |
 > Ogni milestone: requisiti → implementazione → test → documentazione → criteri di accettazione verificati → commit/tag Git.
 > Una milestone si chiude solo con **tutti** i criteri verificati; ciò che non è verificabile qui (es. iOS) viene dichiarato.
 > L'ordine segue quello obbligatorio del committente; M0 è la preparazione tecnica.

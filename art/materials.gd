@@ -29,6 +29,8 @@ static func get_vertex_color_material() -> StandardMaterial3D:
 		return _cache[KEY] as StandardMaterial3D
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
+	# I colori della palette sono sRGB: senza questo apparirebbero sbiaditi.
+	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.95
 	mat.metallic_specular = 0.2
 	_cache[KEY] = mat

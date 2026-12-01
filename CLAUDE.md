@@ -20,6 +20,8 @@ Survival gestionale 3D isometrico, **Godot 4.7.2 / GDScript tipizzato**. Lingua 
 - Test: `godot --headless --path . -s res://tests/run_tests.gd` (`-- --filter=nome` per filtrare)
 - Benchmark: `godot --headless --path . -s res://tools/benchmark.gd -- --sizes=10,100,1000`
 - Screenshot (Vulkan software: richiede `mesa-vulkan-drivers`): `xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --rendering-driver vulkan -- --lang=it --shot=2:/percorso.png --quit-at=2.5` (opzioni in `autoload/dev_tools.gd`)
+- Mondo con opzioni di sviluppo: `-- --scene=res://scenes/world/world.tscn --hour=19.5 --day=3 --speed=0 --cam-zoom=110 --cam-rot=1 --perf=10` (`--perf` stampa FPS, draw call e primitive)
+- Mappa input (dopo modifiche a `tools/setup_input_map.gd`): `godot --headless --path . -s res://tools/setup_input_map.gd`
 - Build Linux: `mkdir -p build/linux && godot --headless --path . --export-release "Linux" build/linux/project_eden.x86_64`
 - Build Android: solo in CI (l'SDK Android non è scaricabile da questo ambiente: `dl.google.com` è bloccato dalla rete).
 

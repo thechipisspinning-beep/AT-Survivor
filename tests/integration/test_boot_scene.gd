@@ -22,7 +22,8 @@ func test_boot_scene_shows_localized_texts() -> void:
 	await wait_physics_frames(2)
 	assert_eq((scene.get_node("%Title") as Label).text, "Project Eden")
 	assert_eq((scene.get_node("%Subtitle") as Label).text, "Una comunità che vive per generazioni")
-	assert_true((scene.get_node("%BuildInfo") as Label).text.contains("M0"))
+	assert_true((scene.get_node("%BuildInfo") as Label).text.contains("M1"))
+	assert_eq((scene.get_node("%StartButton") as Button).text, "Inizia")
 
 
 func test_language_switch_updates_texts() -> void:
