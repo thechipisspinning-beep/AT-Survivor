@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a6f96">
+  <meta name="description" content="Gioco multiplayer online nel browser: raggiungi l'isola con le tue zattere prima della tempesta.">
+  <title>Isola alla deriva</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="joy" hidden><div id="knob"></div></div>
+
+  <!-- Interfaccia di gioco -->
+  <div id="hud" hidden>
+    <div id="stats">
+      <div class="stat"><span data-t="health"></span><div class="bar"><i id="bar-health" class="health"></i></div></div>
+      <div class="stat"><span data-t="hunger"></span><div class="bar"><i id="bar-hunger" class="hunger"></i></div></div>
+      <div class="stat"><span data-t="thirst"></span><div class="bar"><i id="bar-thirst" class="thirst"></i></div></div>
+      <div id="stock"></div>
+    </div>
+    <div id="status" hidden></div>
+    <div id="toasts"></div>
+    <div id="actions">
+      <button id="btn-unlink" class="act" data-t="unlink" hidden></button>
+      <button id="btn-link" class="act" data-t="link"></button>
+      <button id="btn-build" class="act primary" data-t="build"></button>
+    </div>
+    <div id="buildmenu" hidden>
+      <div class="panel-head"><b data-t="build"></b><button id="btn-closebuild" class="x" aria-label="Chiudi">✕</button></div>
+      <div id="buildlist"></div>
+    </div>
+  </div>
+
+  <!-- Menu principale -->
+  <section id="screen-menu" class="screen">
+    <div class="card">
+      <h1 data-t="title"></h1>
+      <p class="tagline" data-t="tagline"></p>
+      <label class="field"><span data-t="name_label"></span>
+        <input id="name" maxlength="14" autocomplete="nickname" data-ph="name_default">
+      </label>
+      <button id="btn-create" class="big primary" data-t="create"></button>
+      <div class="row">
+        <input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" data-ph="code_placeholder">
+        <button id="btn-join" class="big" data-t="join"></button>
+      </div>
+      <button id="btn-solo" class="big ghost" data-t="solo"></button>
+      <p id="menu-error" class="error" role="alert"></p>
+      <details>
+        <summary data-t="how_title"></summary>
+        <ul id="how-list"></ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- Stanza d'attesa -->
+  <section id="screen-lobby" class="screen" hidden>
+    <div class="card">
+      <h2><span data-t="lobby_title"></span> <span id="lobby-code" class="code"></span></h2>
+      <div id="lobby-link">
+        <p data-t="lobby_share"></p>
+        <button id="btn-copy" class="big" data-t="copy_link"></button>
+      </div>
+      <ul id="lobby-players" class="players"></ul>
+      <p id="lobby-wait" class="muted" data-t="waiting_host"></p>
+      <button id="btn-start" class="big primary" data-t="start"></button>
+      <p class="muted small" data-t="need_host_open"></p>
+      <button id="btn-leave" class="big ghost" data-t="leave"></button>
+    </div>
+  </section>
+
+  <!-- Fine partita -->
+  <section id="screen-end" class="screen" hidden>
+    <div class="card">
+      <h2 id="end-title"></h2>
+      <p id="end-time" class="muted"></p>
+      <ul id="end-players" class="players"></ul>
+      <button id="btn-again" class="big primary" data-t="again"></button>
+      <p id="end-wait" class="muted" data-t="wait_new"></p>
+      <button id="btn-menu" class="big ghost" data-t="menu"></button>
+    </div>
+  </section>
+
+  <!-- Attesa connessione -->
+  <section id="screen-busy" class="screen" hidden>
+    <div class="card"><div class="spinner"></div><p id="busy-text"></p></div>
+  </section>
+
+  <script src="vendor/peerjs.min.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
