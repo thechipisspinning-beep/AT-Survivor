@@ -5,6 +5,8 @@ const CODE_DIRS: PackedStringArray = ["res://core", "res://autoload", "res://sce
 
 
 func _gd_files(dir_path: String, out: PackedStringArray) -> void:
+	if not DirAccess.dir_exists_absolute(dir_path):
+		return
 	for sub: String in DirAccess.get_directories_at(dir_path):
 		_gd_files(dir_path.path_join(sub), out)
 	for file: String in DirAccess.get_files_at(dir_path):
