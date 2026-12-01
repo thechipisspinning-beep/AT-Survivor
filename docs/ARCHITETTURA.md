@@ -1,6 +1,6 @@
 # PROJECT EDEN — Architettura tecnica (proposta)
 
-> Stato: **PROPOSTA — in attesa di approvazione del committente** · 2026-12-01
+> Stato: **APPROVATA** dal committente il 2026-12-01, con le precisazioni E-13…E-17 (`DECISIONI.md`).
 > Motore: Godot 4.7.2 stable · GDScript tipizzato · single-player · offline-first
 
 ---
@@ -62,7 +62,7 @@ Ogni abitante è un `NpcRecord` con **ID stringa stabile** (`npc_000123`, mai ri
 | Stato di vita | `LifeStage` (INFANZIA, FANCIULLEZZA, ADOLESCENZA, ADULTO, ANZIANO), vivo/morto, causa e data di morte | Fasi calcolate dall'età e da `DemographyConfig` |
 | Genoma | alleli per occhi/capelli/pelle, valori poligenici (statura, corporatura), predisposizioni caratteriali, potenziale di apprendimento | Immutabile dopo la nascita |
 | Aspetto | derivato dal genoma + età (capelli grigi, statura che cresce) | Calcolato, non salvato due volte |
-| Personalità | 5 assi OCEAN (0–1) + tratti (coraggioso, pigro, generoso…) | **Predisposizione genetica + esperienze**: cambia lentamente nell'infanzia/adolescenza, quasi stabile da adulti |
+| Personalità | 5 assi OCEAN (0–1) + tratti (coraggioso, pigro, generoso…) | **Predisposizione genetica + esperienze** con peso genetico **per caratteristica** (§6.5); cambia lentamente nell'infanzia/adolescenza, quasi stabile da adulti |
 | Bisogni | fame, sete, energia/sonno, calore, salute, socialità, sicurezza, svago, scopo | Hot data in array compatti |
 | Competenze | livello + esperienza per ~12 abilità (raccolta, agricoltura, costruzione, cucina, medicina, caccia/pesca, artigianato, insegnamento…) | Velocità di apprendimento = potenziale genetico × età × insegnante |
 | Professione | assegnata dal giocatore o scelta autonomamente; preferenze e interessi | Bambini: nessuna professione |
@@ -94,6 +94,8 @@ Ogni abitante è un `NpcRecord` con **ID stringa stabile** (`npc_000123`, mai ri
 
 **Coerenza tra livelli** (il punto più delicato):
 - Le **stesse funzioni di regola** (`needs.decay(dt)`, `skill.learn(dt)`, `social.interact(a,b,kind)`) sono chiamate da tutti i livelli: L2/L3 passano un `dt` più grande e un risultato aggregato. Test automatici verificano che 1 giorno simulato a L1, L2 e L3 produca valori statisticamente equivalenti (tolleranza dichiarata).
+- **Invarianti comuni** (E-14): tutti i livelli rispettano le stesse regole fondamentali — conservazione delle risorse (nulla si crea o distrugge fuori dalle azioni), bisogni nei limiti [0,1], età e fasi di vita derivate solo dal tempo, morti che non agiscono, tetto di popolazione, ID unici. Le regole sono implementate **una volta sola** in `core/` e i livelli ne cambiano solo la granularità.
+- **Test di coerenza automatici** (`tests/consistency/`): lo stesso scenario con lo stesso seme viene eseguito interamente in L1, interamente in L2, interamente in L3 e con passaggi casuali tra livelli; si confrontano risorse prodotte/consumate, bisogni medi, competenze, relazioni, nascite e morti. Le grandezze conservative devono coincidere esattamente; quelle statistiche entro tolleranze dichiarate nel test. I test girano in CI a ogni push.
 - **Promozione L2→L1**: l'NPC viene materializzato nel punto coerente con l'attività corrente (sul luogo di lavoro, a metà percorso) e riprende il piano GOAP dall'azione in corso.
 - **Retrocessione L1→L2**: il piano in corso diventa un'attività astratta con tempo residuo stimato.
 - Lo scheduler distribuisce gli NPC L2 in **bucket** (es. 30): a ogni tick si aggiorna un solo bucket → carico costante, nessun picco.
@@ -101,7 +103,7 @@ Ogni abitante è un `NpcRecord` con **ID stringa stabile** (`npc_000123`, mai ri
 **Budget per frame (obiettivi da verificare con i benchmark)**: simulazione ≤ 4 ms su PC medio e ≤ 6 ms su telefono di fascia media a 1.000 abitanti, 1× velocità. Le decisioni AI hanno un budget a tempo (*time slicing*): se scade, le restanti passano al frame successivo.
 
 **Rappresentazione grafica**:
-- Pool di scene NPC complete (default 80) riciclate: **mai 1.000 scene attive**.
+- Pool di scene NPC complete riciclate: **mai 1.000 scene attive**. La dimensione del pool **non è fissa** (E-15): `max_full_npcs` è un'impostazione (default 80, limiti 16–256) con preset per piattaforma (PC/Android) e un **regolatore adattivo** che la riduce quando il tempo di frame supera il budget per più secondi e la riaumenta gradualmente quando c'è margine (con isteresi, per evitare oscillazioni). Gli NPC esclusi restano simulati in L2 e disegnati con MultiMesh.
 - NPC visibili ma lontani o in folla: `MultiMeshInstance3D` (impostori low-poly, un draw call).
 - NPC non visibili: nessuna rappresentazione.
 
@@ -166,8 +168,16 @@ Progettata fin da subito nel modello dati (§3): fasi di vita, genoma, famiglia 
 Valutata periodicamente da **ciascun partner** di una coppia stabile; si procede solo se entrambi lo desiderano. Fattori: qualità e durata della relazione, compatibilità, desiderio individuale (personalità, obiettivi, età, figli già avuti), stabilità della colonia (cibo procapite, alloggio disponibile, eventi recenti), condizioni familiari (figli piccoli, salute), **tetto di popolazione**.
 Rappresentazione astratta: “aspettano un bambino” → gestazione → nascita (evento nel registro).
 
-### 6.3 Tetto di popolazione (invariante forte)
-`vivi + gravidanze_in_corso ≤ max_population`. La gravidanza **prenota** un posto al concepimento, così nessuna nascita può superare il limite. Verificato da test soak su decine di generazioni. Se il limite viene abbassato in partita, nessuno muore: si bloccano solo nuovi concepimenti.
+### 6.3 Tetto di popolazione e riserve (invariante forte, E-16)
+Invariante verificato a ogni modifica e in ogni salvataggio: **`vivi + riserve_attive ≤ max_population`**, sempre.
+- Un unico servizio, `PopulationLedger`, è l'**unico punto** che può aggiungere o togliere abitanti. Ogni ingresso passa da una **riserva** con ID stabile (`res_000042`), tipo e stato:
+  - *Gravidanza*: riserva creata al concepimento (solo se c'è posto), convertita in abitante alla nascita, rilasciata in caso di gravidanza interrotta (evento astratto, salute).
+  - *Nuovi arrivati* (sopravvissuti trovati in spedizione, eventi): riserva creata prima di accettarli; se non c'è posto, l'evento viene rifiutato.
+  - *Adozione*: **non** crea abitanti e non consuma riserve: cambia solo i tutori legali di un NPC già vivo; la genealogia biologica resta intatta e i legami adottivi sono registrati a parte (genitori biologici vs adottivi).
+- *Decesso*: libera un posto, sposta il record nell'archivio, aggiorna famiglie (vedovanza, orfani → candidati all'adozione) senza mai cancellare parentele.
+- Abbassare il limite in partita non uccide nessuno e non annulla gravidanze in corso: blocca solo nuove riserve finché `vivi + riserve` non scende sotto il nuovo limite.
+- **Salvataggi**: si salvano riserve, contatori degli ID e registro; al caricamento l'invariante e la coerenza (ogni riserva di gravidanza ha una madre viva, nessun ID duplicato, nessun genitore nato dopo il figlio) vengono verificati prima di avviare la simulazione.
+- **Test**: soak di 100 anni con limiti bassi (es. 20) e alti; test di stress con decessi/nascite/adozioni/arrivi nello stesso tick; round-trip di salvataggio con riserve aperte; test che tentano di superare il limite da ogni via d'ingresso.
 
 ### 6.4 Bambini e crescita
 - Fasi: Infanzia (accuditi, nessuna azione produttiva), Fanciullezza (gioco, osservazione, scuola, piccoli compiti sicuri), Adolescenza (apprendistato, compiti leggeri), Adulto, Anziano (lavoro ridotto, insegnamento, saggezza).
@@ -178,7 +188,7 @@ Rappresentazione astratta: “aspettano un bambino” → gestazione → nascita
 ### 6.5 Ereditarietà
 - Tratti discreti (occhi, capelli): due alleli per locus, uno da ciascun genitore, dominanza semplificata + piccola probabilità di mutazione.
 - Tratti continui (statura, corporatura, predisposizioni caratteriali, potenziale di apprendimento): media dei genitori + rumore gaussiano + regressione verso la media della popolazione.
-- Personalità effettiva = predisposizione ereditata (≈40%) + esperienze (≈60%, configurabile). Competenze **mai** ereditate: si eredita solo il potenziale.
+- **Peso genetico differenziato e configurabile** (E-13): non esiste un rapporto unico. `InheritanceConfig` (Resource) definisce **per ogni caratteristica** un `heritability` (quota dalla predisposizione genetica) e la plasticità rispetto all'esperienza, eventualmente variabile con la fase di vita. Valori iniziali indicativi, da tarare con i test: aspetto fisico (occhi, capelli) 1,0 (nessun effetto dell'esperienza); statura/corporatura ~0,8 (+ nutrizione nell'infanzia); singoli assi di personalità 0,3–0,5 (es. estroversione più ereditabile della gradevolezza); potenziale di apprendimento ~0,5; interessi ~0,2. Il valore effettivo = `h · predisposizione + (1−h) · componente appresa`, dove la componente appresa nasce dalle esperienze (memorie, educazione, ambiente familiare). Competenze **mai** ereditate: si eredita solo il potenziale. I valori 40/60 citati in fase di proposta erano solo un ordine di grandezza per la personalità.
 
 ### 6.6 Genealogia
 - Registro permanente `id → {padre, madre, partners[], figli[]}` per vivi e morti.
@@ -220,14 +230,15 @@ Rappresentazione astratta: “aspettano un bambino” → gestazione → nascita
 - **Unit** (core puro): bisogni, curve, pianificatore GOAP, ereditarietà (distribuzioni statistiche), genealogia, migrazioni.
 - **Integrazione**: giornata completa di una colonia di 10 NPC; promozione/retrocessione LOD.
 - **Soak**: 100+ anni simulati in headless con seme fisso; invarianti: tetto mai superato, nessun ID duplicato, genealogia coerente (nessuno è antenato di sé stesso), nessun NPC morto che agisce, risorse mai negative.
-- **Benchmark** (`tools/benchmark.gd`): 10, 50, 100, 250, 500, 1.000 abitanti; misura ms/tick per sistema, memoria, dimensione e tempo di salvataggio; risultati in `docs/BENCHMARK.md`. Il supporto a 1.000 NPC si dichiara solo dopo aver rispettato i budget.
+- **Coerenza tra livelli** (`tests/consistency/`): vedi §4.
+- **Benchmark** (`tools/benchmark.gd`): 10, 50, 100, 250, 500, 1.000 abitanti; misura ms/tick per sistema, memoria, dimensione e tempo di salvataggio; risultati in `docs/BENCHMARK.md`. Il supporto a 1.000 NPC è un **obiettivo da dimostrare**: si dichiara solo dopo aver rispettato i budget sui dispositivi di riferimento (E-15).
 - **CI** GitHub Actions: test + build a ogni push.
 
 ## 12. Difficoltà tecniche individuate
 
 | # | Difficoltà | Mitigazione |
 |---|------------|-------------|
-| R1 | GDScript è ~10–50× più lento del C++: la valutazione AI completa di 1.000 NPC costa 5,3 ms (misurato) | Scaglionamento, time slicing, cache dei piani, SoA. Piano B: porting dei soli cicli caldi in GDExtension C++ (decisione da prendere solo dopo i benchmark) |
+| R1 | GDScript è ~10–50× più lento del C++: la valutazione AI completa di 1.000 NPC costa 5,3 ms (misurato) | Scaglionamento, time slicing, cache dei piani, SoA. Piano B (E-17): porting in GDExtension C++ **solo** di un collo di bottiglia identificato con il profiler e misurato con i benchmark, dopo aver esaurito le ottimizzazioni in GDScript, con decisione registrata e confronto prima/dopo |
 | R2 | Coerenza tra i tre livelli di simulazione | Stesse funzioni di regola con `dt`; test di equivalenza statistica |
 | R3 | Pathfinding di centinaia di agenti su mobile | Griglia + flow field + percorsi gerarchici; solo L1 fa pathfinding reale |
 | R4 | Equilibrio demografico (estinzione o esplosione) | Decisione di nascita sensibile alle risorse; simulazioni soak con grafici; parametri in Resource |
