@@ -1,0 +1,100 @@
+# Integrazione continua di Project Eden (E-18).
+# A ogni push: import, test automatici, benchmark di controllo, build PC (Linux,
+# Windows) e build Android di debug (l'SDK Android è preinstallato sui runner).
+name: CI
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache di Godot e dei template di esportazione
+        id: cache-godot
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-linux-windows-android
+
+      - name: Scarica Godot e i template
+        if: steps.cache-godot.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+          cd ~/godot
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          curl -sSL -o godot.zip "$base/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          unzip -q godot.zip && rm godot.zip
+          curl -sSL -o templates.tpz "$base/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q templates.tpz && rm templates.tpz
+          mv templates/version.txt templates/linux_*.x86_64 templates/windows_*_x86_64*.exe \
+             templates/android_debug.apk templates/android_release.apk \
+             ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable/
+          rm -rf templates
+
+      - name: Prepara Godot
+        run: sudo ln -sf ~/godot/Godot_v${GODOT_VERSION}-stable_linux.x86_64 /usr/local/bin/godot
+
+      - name: Importa il progetto
+        run: godot --headless --path . --import
+
+      - name: Test automatici
+        run: godot --headless --path . -s res://tests/run_tests.gd
+
+      - name: Benchmark di controllo (report come artefatto)
+        run: godot --headless --path . -s res://tools/benchmark.gd -- --steps=50
+
+      - name: Build Linux
+        run: |
+          mkdir -p build/linux
+          godot --headless --path . --export-release "Linux" build/linux/project_eden.x86_64
+          test -f build/linux/project_eden.pck
+
+      - name: Build Windows
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows" build/windows/ProjectEden.exe
+          test -f build/windows/ProjectEden.pck
+
+      - name: Build Android (debug)
+        run: |
+          mkdir -p build/android
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PATH="$RUNNER_TEMP/debug.keystore"
+          export GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey
+          export GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android
+          settings="$HOME/.config/godot/editor_settings-4.7.tres"
+          mkdir -p "$(dirname "$settings")"
+          printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+            "$ANDROID_HOME" "$JAVA_HOME_17_X64" > "$settings"
+          godot --headless --path . --export-debug "Android" build/android/project_eden.apk
+          test -f build/android/project_eden.apk
+
+      - name: Carica report e build
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: project-eden-${{ github.sha }}
+          path: |
+            build/benchmark
+            build/linux
+            build/windows
+            build/android
+          if-no-files-found: warn
