@@ -26,8 +26,8 @@ func update_from_clock(clock: SimClock) -> void:
 	var warm: float = 1.0 - clampf(height * 2.5, 0.0, 1.0)
 	var day_color: Color = Palette.SUN.lerp(Palette.SUN_LOW, warm)
 	sun.light_color = Palette.MOONLIGHT.lerp(day_color, daylight)
-	sun.light_energy = lerpf(SUN_ENERGY_NIGHT, SUN_ENERGY_DAY, daylight)
+	sun.light_energy = Lighting.sun_energy(lerpf(SUN_ENERGY_NIGHT, SUN_ENERGY_DAY, daylight))
 	var env: Environment = environment.environment
 	env.background_color = Palette.SKY_NIGHT.lerp(Palette.SKY_DAY, daylight)
 	env.ambient_light_color = Palette.AMBIENT_NIGHT.lerp(Palette.AMBIENT_DAY, daylight)
-	env.ambient_light_energy = lerpf(AMBIENT_ENERGY_NIGHT, AMBIENT_ENERGY_DAY, daylight)
+	env.ambient_light_energy = Lighting.ambient_energy(lerpf(AMBIENT_ENERGY_NIGHT, AMBIENT_ENERGY_DAY, daylight))

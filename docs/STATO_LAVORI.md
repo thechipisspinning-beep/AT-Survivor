@@ -47,3 +47,9 @@ Bug trovati e corretti in M1: scritture sulla griglia perse (gli array compatti 
 **Test**: 68 superati, 0 falliti.
 
 **Prossimo passo**: confermare il criterio dei 60 fps (o accettare le misure indirette), poi M2 (NPC e movimento). M2 **non** è iniziata.
+
+### Anteprima web per iPhone (E-22)
+- Export web (Compatibility, senza thread); motore (39,5 MB) e dati compressi con gzip e decompressi nel browser, per rispettare i limiti di tipo e dimensione della pagina.
+- Verificato in locale con Chromium headless (WebGL via SwiftShader) a 844×390 con tocco: caricamento, schermata iniziale, tocco su “Inizia” → mondo, suggerimenti touch. **Non verificato** su Safari/iPhone reale (serve `DecompressionStream`, Safari 16.4+).
+- Corretta la sovraesposizione del renderer Compatibility (classe `Lighting`), utile anche ai telefoni Android più vecchi.
+- Pubblicata: https://claude.ai/artifact/46T3n5gucPSBDbZsCcE2uv (privata).
