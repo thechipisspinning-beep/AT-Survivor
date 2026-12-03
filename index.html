@@ -3462,7 +3462,7 @@ KILL_HOOKS.push((e,w)=>{
   if(e.ty==='k'&&gameMode!=='td'){
     // ogni boss lascia una cassa d'oro; nelle Ondate solo l'ultimo boss dell'ondata, i mini-boss una volta su due
     const lastOfWave=gameMode!=='wave'||(waveToSpawn<=0&&!E.some(o=>o!==e&&!o.dead&&o.ty==='k'));
-    if(lastOfWave&&(!e.mini||Math.random()<.5)){D.push({x:e.x+20,y:e.y,k:'chb'});floatDmg(e.x,e.y-60,'CASSA DEL BOSS!','#ffd23f')}
+    if(lastOfWave&&(!e.mini||Math.random()<.5)){D.push({x:e.x+20,y:e.y,k:'chb',big:e.nm==='XAV'?1:0});floatDmg(e.x,e.y-60,'CASSA DEL BOSS!','#ffd23f')}
   }
 });
 function chestCandidates(sim){
@@ -3489,7 +3489,7 @@ function rewardName(o){
 function openChest(d){
   SV.st.chests++;
   const boss=d.k==='chb',luck=pasLv('clover')*.05+SV.up.luck*.03;
-  let n=boss?(Math.random()<.4+luck?5:3):(Math.random()<.35+luck?3:1);if(!boss&&RLC('corona'))n=3;RUN.chests=(RUN.chests||0)+1;
+  let n=boss?(Math.random()<.4+luck?5:3):(Math.random()<.35+luck?3:1);if(!boss&&RLC('corona'))n=3;if(d.big)n=5;RUN.chests=(RUN.chests||0)+1;
   // premi decisi subito, tenendo conto dei livelli che salgono uno dopo l'altro
   const sim={w:{},p:{},f:{}},rewards=[];
   for(let i=0;i<n;i++){
@@ -4784,6 +4784,116 @@ function autoResolve(){
   const ch=[...ov.querySelectorAll('.evChoice:not(.off)')];if(ch.length){ch[Math.random()*ch.length|0].click();return true}
   return false;
 }
+
+// =====================================================================
+// BOSS A FASI: ogni boss cambia comportamento a 2/3 e 1/3 della vita
+// =====================================================================
+function bossPhaseOf(e){const r=e.hp/(e.mh||e.hp),max=e.mini?2:3;return r<.33&&max>=3?3:r<.66?2:1}
+const BOSS_COL={KG:'255,79,163',ORU:'200,140,80',POM:'255,190,40',TOJI:'90,230,200',XAV:'200,60,255'};
+function bossNm(e){return e.nm||'KG'}
+function bossSpecial(e){
+  const nm=bossNm(e),ph=e.bph,slow=e.mini?1.4:1,a0=Math.atan2(P.y-e.y,P.x-e.x);
+  e.alt=!e.alt;
+  if(nm==='KG'){
+    if(ph>=3&&e.alt&&!e.mini){
+      for(let i=0;i<4;i++){const a=i*1.57,x=e.x+Math.cos(a)*70,y=e.y+Math.sin(a)*70;tele({k:'circle',x,y,r:30,t:.6,col:BOSS_COL.KG,fn:z=>{const m={ty:'n',x:z.x,y:z.y,hp:(20+t/5)*tierHp(),sp:70,f:0,s:'',hurt:0,walk:0,r:18,kbx:0,kby:0};E.push(m);spawnP(z.x,z.y,10,'#ff4fa3',80,.4,'spark')}})}
+      floatDmg(e.x,e.y-80,'💅 LE AMICHE DI KLARA!','#ff4fa3');e.bsT=6*slow;
+    }else{
+      for(const o of [-.38,0,.38])tele({k:'line',x:e.x,y:e.y,a:a0+o,len:440,w:52,t:.85,hurtP:1,dmg:22,col:BOSS_COL.KG,fn:z=>{for(let k=0;k<6;k++){const d=k*70;spawnP(z.x+Math.cos(z.a)*d,z.y+Math.sin(z.a)*d,2,'#ff4fa3',60,.4,'spark')}}});
+      floatDmg(e.x,e.y-80,'👜 BORSATE!','#ff4fa3');e.bsT=5*slow;
+    }
+  }else if(nm==='ORU'){
+    if(ph>=3&&e.alt&&!e.mini){
+      for(let i=0;i<7;i++){const a=Math.random()*6.28,r=Math.random()*220;tele({k:'circle',x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,r:46,t:.9+i*.14,hurtP:1,dmg:16,col:BOSS_COL.ORU,fn:z=>{X.push({x:z.x,y:z.y,l:.35,r:50});spawnP(z.x,z.y,12,'#8B4513',120,.5,'smoke')}})}
+      floatDmg(e.x,e.y-90,'🪨 PIOGGIA DI MASSI!','#c98a4a');e.bsT=5.5*slow;
+    }else{
+      tele({k:'circle',x:P.x,y:P.y,r:95,t:1,hurtP:1,dmg:30,col:BOSS_COL.ORU,fn:z=>{if(!e.dead){e.x=z.x;e.y=z.y}X.push({x:z.x,y:z.y,l:.5,r:130});camShake=.4;spawnP(z.x,z.y,30,'#8B4513',180,.6,'smoke')}});
+      floatDmg(e.x,e.y-90,'🦘 SALTO!','#c98a4a');e.bsT=4.5*slow;
+    }
+  }else if(nm==='POM'){
+    if(ph>=3&&e.alt&&!e.mini){RUN.spiral={e,l:2.6,a:a0,tk:0};floatDmg(e.x,e.y-70,'🌀 SPIRALE DORATA!','#ffd23f');e.bsT=6.5*slow}
+    else{
+      for(let i=0;i<3;i++){const a=a0+(i-1)*1.2,r=40+Math.random()*90;tele({k:'circle',x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,r:70,t:.8,hurtP:1,dmg:10,col:'230,60,40',fn:z=>{RUN.puddles.push({x:z.x,y:z.y,r:70,l:7});spawnP(z.x,z.y,14,'#c1121f',100,.5,'dot')}})}
+      floatDmg(e.x,e.y-70,'🍅 SUGO BOLLENTE!','#e63946');e.bsT=5*slow;
+    }
+  }else if(nm==='TOJI'){
+    if(ph>=3&&e.alt&&!e.mini){
+      for(let i=0;i<3;i++)tele({k:'ring',x:e.x,y:e.y,r:430,t:1.5+i*.45,hurtP:1,dmg:20,col:BOSS_COL.TOJI});
+      floatDmg(e.x,e.y-90,'💥 ONDE D’URTO!','#5ae6c8');e.bsT=6*slow;
+    }else{
+      const dash=n=>{if(e.dead||over)return;const a=Math.atan2(P.y-e.y,P.x-e.x),len=360;tele({k:'line',x:e.x,y:e.y,a,len,w:64,t:.65,hurtP:1,dmg:26,col:BOSS_COL.TOJI,fn:z=>{if(e.dead)return;e.x+=Math.cos(a)*len;e.y+=Math.sin(a)*len;spawnP(e.x,e.y,16,'#5ae6c8',120,.4,'smoke');camShake=.25;if(n>1)dash(n-1)}})};
+      dash(e.mini?2:3);floatDmg(e.x,e.y-90,'👊 PUGNI A RAFFICA!','#5ae6c8');e.bsT=5.5*slow;
+    }
+  }else if(nm==='XAV'){
+    if(ph>=3){e.blades=1;for(let i=0;i<16;i++){const a=i*.3927;G.push({x:e.x,y:e.y,vx:Math.cos(a)*170,vy:Math.sin(a)*170,life:3,gd:1})}floatDmg(e.x,e.y-120,'⚔️ LAME DELLA BESTIA!','#c77dff');e.bsT=6}
+    else{tele({k:'circle',x:P.x,y:P.y,r:110,t:1.1,hurtP:1,dmg:28,col:BOSS_COL.XAV,fn:z=>{X.push({x:z.x,y:z.y,l:.5,r:120});spawnP(z.x,z.y,24,'#7b2cbf',150,.5,'smoke')}});e.bsT=5}
+  }
+}
+function puddleMul(){if(!RUN.puddles)return 1;for(const p of RUN.puddles)if((P.x-p.x)**2+(P.y-p.y)**2<p.r*p.r)return .6;return 1}
+(function(){const _sm=spdMul;spdMul=function(){return _sm.apply(this,arguments)*puddleMul()}})();
+RUN_TICKS.push(dt=>{
+  if(!RUN.active||gameMode==='td'||!RUN.syn)return;
+  for(const e of E){
+    if(e.ty!=='k'||e.dead)continue;
+    e.bph=e.bph||1;const ph=bossPhaseOf(e);
+    if(ph>e.bph){
+      e.bph=ph;e.bsT=1.2;
+      RUN.phBan={l:1.8,m:1.8,txt:'FASE '+ph+'!',name:bossLabel(e),col:BOSS_COL[bossNm(e)]};
+      X.push({x:e.x,y:e.y,l:.7,r:220,w:1});camShake=.45;spawnP(e.x,e.y,40,'rgb('+BOSS_COL[bossNm(e)]+')',200,.7,'spark');
+      // spinta: il boss si libera dei nemici e del giocatore troppo vicini
+      const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy)||1;if(d<140){P.x+=dx/d*70;P.y+=dy/d*70}
+      try{sfx2('boss_'+String(bossNm(e)).toLowerCase(),'boss')}catch(_){}vib(80);
+    }
+    e.bsT=(e.bsT??3)-dt;
+    // con tanti boss insieme (ondate dei boss) gli attacchi speciali si alternano
+    if(e.bph>=2&&e.bsT<=0){if(RUN.bossGcd>0)e.bsT=.4;else{bossSpecial(e);RUN.bossGcd=2.2}}
+    // fase 3: il boss si infuria e si avvicina più in fretta
+    if(e.bph>=3&&!e.mini&&e.st!=='c'&&e.st!=='charge'){const dx=P.x-e.x,dy=P.y-e.y,d=Math.hypot(dx,dy)||1;if(d>60){e.x+=dx/d*30*dt;e.y+=dy/d*30*dt}}
+    // lame di Xav
+    if(e.blades){e.ba=(e.ba||0)+dt*2.2;e.bcd=(e.bcd||0)-dt;for(let i=0;i<4;i++){const a=e.ba+i*1.5708,bx=e.x+Math.cos(a)*150,by=e.y+Math.sin(a)*150;if(e.bcd<=0&&(P.x-bx)**2+(P.y-by)**2<30*30){hurtPlayer(14);e.bcd=.5}}}
+  }
+  RUN.bossGcd=(RUN.bossGcd||0)-dt;
+  // spirale del pomodoro
+  const sp=RUN.spiral;
+  if(sp){sp.l-=dt;sp.tk-=dt;if(sp.e.dead||sp.l<=0)RUN.spiral=null;else if(sp.tk<=0){sp.tk=.1;sp.a+=.38;for(const o of [0,Math.PI])G.push({x:sp.e.x,y:sp.e.y,vx:Math.cos(sp.a+o)*190,vy:Math.sin(sp.a+o)*190,life:3,gd:1})}}
+  for(let i=RUN.puddles.length-1;i>=0;i--){RUN.puddles[i].l-=dt;if(RUN.puddles[i].l<=0)RUN.puddles.splice(i,1)}
+  if(RUN.phBan)RUN.phBan.l-=dt;
+});
+(function(){const _nr=newRun;newRun=function(){const r=_nr.apply(this,arguments);Object.assign(RUN,{puddles:[],spiral:null,phBan:null});return r}})();
+// disegno: pozze di sugo, aura del boss arrabbiato, lame, segni di fase sulla barra, annuncio di fase
+(function(){
+  const _dd=drawDecals;
+  drawDecals=function(){
+    _dd();
+    if(RUN.puddles)for(const p of RUN.puddles){const a=Math.min(1,p.l/1.5);ctx.save();ctx.globalAlpha=.75*a;ctx.fillStyle=rgrad(ctx,p.x-10,p.y-6,4,p.r,[[0,'#ff5a4a'],[.6,'#c1121f'],[1,'rgba(120,10,20,0)']]);ctx.beginPath();ctx.ellipse(p.x,p.y,p.r,p.r*.6,0,0,6.28);ctx.fill();ctx.fillStyle='rgba(255,220,200,.35)';ctx.beginPath();ctx.ellipse(p.x-p.r*.3,p.y-p.r*.15,p.r*.25,p.r*.08,-.3,0,6.28);ctx.fill();ctx.restore()}
+  };
+  const _w=drawWorldFX;
+  drawWorldFX=function(){
+    _w();
+    if(gameMode==='td')return;
+    for(const e of E){
+      if(e.ty!=='k'||e.dead)continue;
+      if(e.bph>=2){const c=BOSS_COL[bossNm(e)];ctx.save();ctx.globalCompositeOperation='lighter';glow(e.x,e.y-20,70+e.bph*14,'rgba('+c+',.35)',.7+.3*Math.sin(t*(e.bph===3?12:6)));ctx.restore()}
+      if(e.blades)for(let i=0;i<4;i++){const a=(e.ba||0)+i*1.5708,bx=e.x+Math.cos(a)*150,by=e.y+Math.sin(a)*150;ctx.save();ctx.translate(bx,by);ctx.rotate(a+1.57);glow(0,0,30,'rgba(200,60,255,.5)');ctx.fillStyle=lgrad(ctx,-4,0,4,0,[[0,'#f0e6ff'],[1,'#8a7aa0']]);ctx.beginPath();ctx.moveTo(0,-26);ctx.lineTo(6,6);ctx.lineTo(0,12);ctx.lineTo(-6,6);ctx.closePath();ctx.fill();ctx.fillStyle='#c9a227';ctx.fillRect(-8,8,16,4);ctx.restore()}
+    }
+  };
+  const _s=drawScreenFX;
+  drawScreenFX=function(){
+    const r=_s.apply(this,arguments);
+    if(!RUN.active||gameMode==='td'||over)return r;
+    let boss=null;for(const e of E)if(e.ty==='k'&&!e.dead&&(!boss||(e.mh||0)>(boss.mh||0)))boss=e;
+    if(boss&&boss.mh){
+      const w=Math.min(W-40,420),x=(W-w)/2,y=Math.max(110,HUD_BOTTOM+24);
+      ctx.fillStyle='#120a1e';for(const f of (boss.mini?[.66]:[.66,.33]))ctx.fillRect(x+w*f-1.5,y-3,3,16);
+      ctx.font='11px '+FONT;ctx.textAlign='right';ctx.fillStyle='#ffd23f';ctx.fillText(tr('FASE')+' '+(boss.bph||1),x+w,y-6);
+    }
+    const pb=RUN.phBan;
+    if(pb&&pb.l>0){const a=Math.min(1,pb.l*2,(pb.m-pb.l)*5),sc=1+Math.max(0,(pb.l-pb.m+.25))*2;ctx.save();ctx.globalAlpha=a;ctx.translate(W/2,H*.4);ctx.scale(sc,sc);ctx.textAlign='center';ctx.lineJoin='round';
+      ctx.font='38px '+FONT;ctx.lineWidth=8;ctx.strokeStyle=INK;ctx.strokeText(tr(pb.txt),0,0);ctx.fillStyle='rgb('+pb.col+')';ctx.fillText(tr(pb.txt),0,0);
+      ctx.font='15px '+FONT;ctx.lineWidth=4;ctx.strokeText(tr(pb.name)+' '+tr('si arrabbia!'),0,26);ctx.fillStyle='#fff';ctx.fillText(tr(pb.name)+' '+tr('si arrabbia!'),0,26);ctx.restore()}
+    return r;
+  };
+})();
 // =====================================================================
 // RIFINITURE: opzioni, vibrazione, tutorial, lingua inglese
 // =====================================================================
