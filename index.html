@@ -877,7 +877,7 @@ function update(dt){
       spawn=Math.max(.25,1.1-t/90)/tierCount()/evMul('spawn');
       const a=Math.random()*6.28,r=Math.max(W,H)*.65;
       const ro=Math.random(),ty=pickClassicType(ro);
-      const bh=15+t/6,bs=45+Math.min(t,120)/3+Math.max(0,t-120)/55;
+      const bh=15+t/6+Math.max(0,t-900)/12,bs=45+Math.min(t,120)/3+Math.max(0,t-120)/55;
       if(!recycleEnemy(P.x+Math.cos(a)*r,P.y+Math.sin(a)*r)){E.push({ty,x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,hp:ty=='b'?bh*5:bh,sp:ty=='l'?bs*2:bs,f:0,s:'',hurt:0,walk:0,r:ty=='b'?26:18,kbx:0,kby:0});tuneEnemy(E[E.length-1]);}
     }
   } else if(gameMode==='wave'||gameMode==='td'){
@@ -1226,7 +1226,7 @@ function update(dt){
     }else if(dist<18){
       d.got=1;
       if(d.k=='s'){socks++;xp++;if(!SV.clothes.socks&&socks>=10){SV.clothes.socks=1;sv();floatDmg(P.x,P.y-50,'CALZINI SBLOCCATI!','#a8dadc')}spawnP(d.x,d.y,7,'#a8dadc',55,.3,'dot')}
-      else if(d.k=='b'){xp+=Math.max(8,need*.6);spawnP(d.x,d.y,9,'#ffd23f',70,.35,'spark')}
+      else if(d.k=='b'){xp+=Math.max(8,need*.35);spawnP(d.x,d.y,9,'#ffd23f',70,.35,'spark')}
       else if(d.k=='c'){cheese++;spawnP(d.x,d.y,7,'#ffd23f',55,.3,'smoke')}
       else if(d.k=='pants'){if(!SV.clothes.pants){SV.clothes.pants=1;sv();floatDmg(P.x,P.y-50,'SIDE QUEST: PANTALONI COMPLETATA!','#ffd23f')}spawnP(d.x,d.y,12,'#3a6ea5',80,.4,'spark')}
       else if(d.k=='shirt'){if(!SV.clothes.shirt){SV.clothes.shirt=1;sv();floatDmg(P.x,P.y-50,'SIDE QUEST: MAGLIETTA PORTAFORTUNA!','#ff6b00')}spawnP(d.x,d.y,12,'#ff6b00',80,.4,'spark')}
@@ -3392,7 +3392,7 @@ function mapMelonMul(){return mapInfo().melon||1}
 function buildChunk(cx,cy){const m=curMap();const ch=(m==='giardino'?buildChunkGarden:m==='cucina'?buildChunkKitchen:buildChunkCantina)(cx,cy);ch.tops=[];if(gameMode!=='td')addProps(ch,cx,cy,m);return ch}
 
 function pickClassicType(ro){
-  if(t>60&&ro<.07)return 's';
+  if(t>60&&ro<(t>600?.12:.07))return 's';
   if(t>90&&ro<.13)return 'x';
   if(t>120&&ro<.19)return 'd';
   const r2=Math.random();
