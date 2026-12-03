@@ -16,6 +16,13 @@ e funziona anche offline (il font è incluso nel file). Testi in italiano e in i
 - **8 Sfide**: dopo ogni vittoria in Classica si sblocca un livello più difficile (con più formaggi).
 - **Poteri speciali**: ogni personaggio ha un potere con tempo di ricarica (pulsante giallo o barra spaziatrice).
 - Tutorial alla prima partita, menu Opzioni (volumi, vibrazione, qualità grafica, lingua).
+- **14 sinergie** tra armi e passivi (comuni, rare, epiche, leggendarie) che cambiano il comportamento delle armi.
+- **12 oggetti speciali** (rari, epici, leggendari, uno maledetto), 5 da sbloccare con imprese.
+- **10 eventi casuali** con scelte e conseguenze (mercante, patto, tesoro, orda, temporale, nebbia,
+  sfidante, bagno pubblico, televendita, slot del Nonno) più un evento segreto.
+- **Boss a 3 fasi** con attacchi annunciati da zone rosse e comportamenti diversi per ogni boss.
+- **Obiettivi di partita**, bonus di fine partita anche quando si perde, riepilogo dei danni per arma,
+  pagina **Statistiche** con storico, scoperte e **4 segreti**.
 
 ## Pronto per l'app (Capacitor)
 Il gioco riconosce da solo se gira dentro un'app Capacitor e usa questi plugin, se installati:
