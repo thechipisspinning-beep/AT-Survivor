@@ -1663,6 +1663,7 @@ function deathUI(){
     '<p style="font-size:1.1rem">'+timeStr+' · ☠ '+kills+' kill</p>'+
     '<p>🧦'+socks+'  🧀'+cheese+'  🍉'+melons+'</p>'+
     (tierOf()?'<p>⚔️ Sfida '+tierOf()+'</p>':'')+
+    runSummaryHTML()+
     '<p>Banca formaggi: '+SV.ch+'</p>'+
     (RUN.newMs.length?'<p style="color:#ffd23f;font-size:14px">🏆 '+RUN.newMs.map(m=>m.txt+' (+'+m.ch+' 🧀'+(m.un?' · '+unlockName(m.un):'')+')').join('<br>🏆 ')+'</p>':'');
   if(!P.rv&&gameMode!=='td'&&tierOf()<7)btn(Ads.available()?'📺 Rivivi (guarda un video)':'💖 Rivivi (una volta per partita)',()=>{
@@ -2184,7 +2185,7 @@ function _drawATRaw(x, y) {
     ctx.fillStyle = lgrad(ctx, 0, 1, 0, 17, [[0, '#3d5a99'], [1, '#1a2a55']]); ctx.beginPath(); ctx.roundRect(-12.5, 1.5, 25, 16, 4.5); ctx.fill();
     ctx.fillStyle = '#5b2a0e'; ctx.fillRect(-12.5, 4.5, 25, 2.6); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.roundRect(-2.2, 4.2, 4.4, 3.2, 1); ctx.fill();
   } else {
-    ctx.fillStyle = lgrad(ctx, 0, 3, 0, 16, [[0, CH().und[0]], [1, CH().und[1]]]); ctx.beginPath(); ctx.roundRect(-11.5, 3, 23, 13.5, 4.5); ctx.fill();
+    ctx.fillStyle = lgrad(ctx, 0, 3, 0, 16, [[0, undCol(0)], [1, undCol(1)]]); ctx.beginPath(); ctx.roundRect(-11.5, 3, 23, 13.5, 4.5); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.fillRect(-11.5, 3, 23, 3.8);
     ctx.fillStyle = '#ffd23f'; for (const [hx, hy] of [[-6, 10], [0, 12.5], [6, 9.5]]) { ctx.beginPath(); ctx.arc(hx, hy, 1.4, 0, 6.28); ctx.fill(); }
   }
@@ -4891,6 +4892,136 @@ RUN_TICKS.push(dt=>{
     if(pb&&pb.l>0){const a=Math.min(1,pb.l*2,(pb.m-pb.l)*5),sc=1+Math.max(0,(pb.l-pb.m+.25))*2;ctx.save();ctx.globalAlpha=a;ctx.translate(W/2,H*.4);ctx.scale(sc,sc);ctx.textAlign='center';ctx.lineJoin='round';
       ctx.font='38px '+FONT;ctx.lineWidth=8;ctx.strokeStyle=INK;ctx.strokeText(tr(pb.txt),0,0);ctx.fillStyle='rgb('+pb.col+')';ctx.fillText(tr(pb.txt),0,0);
       ctx.font='15px '+FONT;ctx.lineWidth=4;ctx.strokeText(tr(pb.name)+' '+tr('si arrabbia!'),0,26);ctx.fillStyle='#fff';ctx.fillText(tr(pb.name)+' '+tr('si arrabbia!'),0,26);ctx.restore()}
+    return r;
+  };
+})();
+
+// =====================================================================
+// PROGRESSIONE: obiettivi di partita, bonus di fine partita, riepilogo, storico, statistiche, segreti
+// =====================================================================
+function undCol(i){return SV.cos&&SV.cos.goldOn?['#ffe680','#c9a227'][i]:CH().und[i]}
+const RUN_OBJ=[
+  {id:'k150',t:'Sconfiggi 150 nemici',c:()=>kills>=150,ch:15},
+  {id:'k400',t:'Sconfiggi 400 nemici',c:()=>kills>=400,ch:25},
+  {id:'lv10',t:'Raggiungi il livello 10 entro 7 minuti',c:()=>lvl>=10&&t<=420,ch:20,m:'classic'},
+  {id:'nohit',t:'Resta 45 secondi senza essere colpito',c:()=>RUN.noHit>=45&&t>30,ch:20},
+  {id:'chest2',t:'Apri 2 forzieri',c:()=>RUN.chests>=2,ch:20},
+  {id:'syn1',t:'Attiva una sinergia',c:()=>Object.keys(RUN.syn).length>=1,ch:25},
+  {id:'boss1',t:'Sconfiggi un boss',c:()=>RUN.bossKills>=1,ch:25},
+  {id:'ev2',t:'Completa 2 eventi',c:()=>RUN.evDone>=2,ch:20},
+  {id:'relic',t:'Ottieni un oggetto speciale',c:()=>RUN.relics.length>=1,ch:20},
+  {id:'el3',t:'Sconfiggi 3 élite',c:()=>RUN.elitesRun>=3,ch:20},
+  {id:'ch40',t:'Raccogli 40 formaggi in partita',c:()=>cheese>=40,ch:15},
+  {id:'w8',t:'Supera l’ondata 8',c:()=>gameMode==='wave'&&(wave>8||(wave===8&&wavePhase==='clear')),ch:25,m:'wave'},
+  {id:'evo',t:'Porta un’arma al livello 4 (evoluzione)',c:()=>Object.values(wp).some(v=>v>=4),ch:20},
+];
+function pickRunObjectives(){
+  const pool=shuffle(RUN_OBJ.filter(o=>!o.m||o.m===gameMode).slice());
+  return pool.slice(0,3).map(o=>({id:o.id,done:false}));
+}
+const OBJ_BY={};for(const o of RUN_OBJ)OBJ_BY[o.id]=o;
+RUN_TICKS.push(dt=>{
+  if(!RUN.active||gameMode==='td'||!RUN.objs)return;
+  RUN.objT=(RUN.objT||0)-dt;
+  if(RUN.objT<=0){RUN.objT=.5;for(const o of RUN.objs){if(o.done)continue;let ok=false;try{ok=OBJ_BY[o.id].c()}catch(_){}if(ok){o.done=true;RUN.objCh+=OBJ_BY[o.id].ch;SV.st.objs++;floatDmg(P.x,P.y-86,'🎯 '+tr(OBJ_BY[o.id].t)+' (+'+OBJ_BY[o.id].ch+' 🧀)','#80ed99');try{sfx('pick')}catch(_){}}}}
+  if(RUN.objBan)RUN.objBan-=dt;
+  // segreto: la statua (nessun movimento per 20 secondi)
+  const moving=!!joy||keys.w||keys.a||keys.s||keys.d||keys.ArrowUp||keys.ArrowDown||keys.ArrowLeft||keys.ArrowRight;
+  RUN.stillT=moving?0:(RUN.stillT||0)+dt;
+  if(RUN.stillT>=20)secret('statua');
+});
+KILL_HOOKS.push(e=>{if(e.ty==='k'&&gameMode!=='td'&&Object.values(wp).filter(v=>v>0).length===1)secret('puro')});
+(function(){const _nr=newRun;newRun=function(){const r=_nr.apply(this,arguments);Object.assign(RUN,{objs:gameMode==='td'?[]:pickRunObjectives(),objCh:0,objT:1,objBan:gameMode==='td'?0:4.5,stillT:0,endBonus:0,bonusGiven:0,hist:null});return r}})();
+// bonus di fine partita: anche chi perde porta a casa qualcosa, ma conta la bravura
+function endBonusNow(){
+  if(gameMode==='td')return Math.floor(wave*2);
+  return Math.floor(lvl*1.5)+(RUN.bossKills||0)*8+(RUN.elitesRun||0)*2+(RUN.objCh||0);
+}
+(function(){
+  const _bc=bankCheese;
+  bankCheese=function(){
+    const r=_bc.apply(this,arguments);
+    if(!RUN.active)return r;
+    const b=endBonusNow(),diff=b-(RUN.endBonus||0);
+    if(diff>0){SV.ch+=diff;RUN.endBonus=b}
+    recordRun();sv();
+    return r;
+  };
+})();
+function recordRun(){
+  const top=Object.entries(RUN.dmgBy||{}).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k);
+  const h={d:Date.now(),mode:gameMode,ch:RUN.char,t:Math.round(t),wave,lvl,kills,won:!!RUN.won,tier:tierOf(),map:curMap(),top,syn:Object.keys(RUN.syn||{}),rel:(RUN.relics||[]).slice()};
+  if(RUN.hist){Object.assign(RUN.hist,h);return}
+  RUN.hist=h;SV.hist.unshift(h);SV.hist=SV.hist.slice(0,10);
+}
+function wIcon(k){return NAMES[k]?NAMES[k].split(' ')[0]:k==='nube'?'☁️':k==='tr'?'🚂':'✨'}
+function wName(k){return NAMES[k]?NAMES[k].replace(/^\S+\s/,''):k==='nube'?'Nube Tossica':k==='altro'?'Altro':k}
+function runSummaryHTML(){
+  if(!RUN.active||gameMode==='td'||!RUN.dmgBy)return '';
+  const ent=Object.entries(RUN.dmgBy).sort((a,b)=>b[1]-a[1]).slice(0,6),tot=ent.reduce((s,[,v])=>s+v,0)||1,mx=ent.length?ent[0][1]:1;
+  let h='<div style="width:min(360px,94%);background:rgba(10,5,20,.45);border-radius:12px;padding:8px 10px;text-align:left;font-size:13px">';
+  h+='<div style="opacity:.75;margin-bottom:4px">📊 Danni per arma</div>';
+  for(const [k,v] of ent)h+='<div style="display:flex;align-items:center;gap:6px;margin:2px 0"><span style="width:22px">'+wIcon(k)+'</span><div style="flex:1;height:10px;background:#0006;border-radius:5px;overflow:hidden"><div style="height:100%;width:'+(v/mx*100)+'%;background:linear-gradient(90deg,#ffd23f,#ff8a1c)"></div></div><span style="width:44px;text-align:right">'+Math.round(v/tot*100)+'%</span></div>';
+  const syn=Object.keys(RUN.syn).map(id=>SYN_BY[id].ico).join(' '),rel=RUN.relics.map(k=>RELICS[k].ico).join(' ');
+  if(syn)h+='<div style="margin-top:4px">🔗 '+syn+'</div>';
+  if(rel)h+='<div>✨ '+rel+'</div>';
+  if(RUN.evDone)h+='<div>❗ Eventi: '+RUN.evDone+'</div>';
+  h+='<div style="margin-top:4px">'+RUN.objs.map(o=>(o.done?'✅ ':'⬜ ')+OBJ_BY[o.id].t).join('<br>')+'</div>';
+  const b=endBonusNow();h+='<div style="margin-top:6px;color:#ffd23f">🎁 Bonus di fine partita: +'+b+' 🧀 <small style="opacity:.75">(livello, boss, élite, obiettivi)</small></div>';
+  return h+'</div>';
+}
+// obiettivi nella pausa e all'inizio
+(function(){
+  const _inv=invHTML;
+  invHTML=function(){
+    let h=_inv.apply(this,arguments);
+    if(gameMode==='td'||!RUN.objs)return h;
+    return '<div style="width:min(360px,94%);font-size:13px;text-align:left;background:rgba(10,5,20,.4);border-radius:12px;padding:6px 10px;margin-bottom:4px"><div style="opacity:.7">🎯 Obiettivi della partita</div>'+RUN.objs.map(o=>(o.done?'✅ ':'⬜ ')+OBJ_BY[o.id].t+' <small style="opacity:.7">(+'+OBJ_BY[o.id].ch+' 🧀)</small>').join('<br>')+'</div>'+h;
+  };
+  const _s=drawScreenFX;
+  drawScreenFX=function(){
+    const r=_s.apply(this,arguments);
+    if(RUN.active&&RUN.objBan>0&&RUN.objs&&RUN.objs.length&&!over){
+      const a=Math.min(1,RUN.objBan,(4.5-RUN.objBan)*3),y=H*.66;
+      ctx.save();ctx.globalAlpha=a;ctx.fillStyle='rgba(18,10,30,.8)';ctx.beginPath();ctx.roundRect(16,y-22,W-32,24+RUN.objs.length*20,12);ctx.fill();
+      ctx.textAlign='left';ctx.font='13px '+FONT;ctx.fillStyle='#80ed99';ctx.fillText('🎯 '+tr('Obiettivi della partita'),28,y-4);
+      ctx.fillStyle='#fff';ctx.font='12px '+FONT;RUN.objs.forEach((o,i)=>ctx.fillText('• '+tr(OBJ_BY[o.id].t),28,y+16+i*20));ctx.restore();
+    }
+    return r;
+  };
+})();
+// nuove missioni legate ai nuovi sistemi
+MISSIONS.push(
+  {id:'syn5',txt:'Scopri 5 sinergie diverse',n:5,v:()=>Object.keys(SV.synSeen).length,ch:150},
+  {id:'ev10',txt:'Completa 10 eventi',n:10,v:()=>SV.st.events,ch:100},
+  {id:'rel5',txt:'Trova 5 oggetti speciali diversi',n:5,v:()=>Object.keys(SV.relSeen).length,ch:120}
+);
+// ---- statistiche e scoperte ----
+function statsUI(){
+  const st=SV.st,box=(title,html)=>'<div style="width:min(380px,94%);background:rgba(20,12,34,.72);border:2px solid rgba(255,255,255,.08);border-radius:12px;padding:8px 10px;text-align:left;font-size:13px;margin-bottom:8px"><div style="font-family:var(--display);font-size:16px;margin-bottom:4px">'+title+'</div>'+html+'</div>';
+  ov.innerHTML='<h2>📊 Statistiche</h2>';
+  const wrap=document.createElement('div');wrap.style.cssText='display:flex;flex-direction:column;align-items:center;width:100%;max-height:66vh;overflow-y:auto';
+  let h='';
+  h+=box('Totali','☠ Nemici: <b>'+st.kills.toLocaleString('it-IT')+'</b> · 🎮 Partite: <b>'+st.runs+'</b><br>💀 Boss: <b>'+st.bosses+'</b> · ⭐ Élite: <b>'+st.elites+'</b> · 🎁 Forzieri: <b>'+st.chests+'</b><br>❗ Eventi: <b>'+st.events+'</b> · 🎯 Obiettivi: <b>'+st.objs+'</b> · 🏆 Vittorie: <b>'+st.wins+'</b><br>⏱ Record Classica: <b>'+(SV.best/60|0)+' min</b> · 🌊 Ondata: <b>'+SV.bestWave+'</b> · 🏰 TD: <b>'+SV.bestTd+'</b>');
+  h+=box('🔗 Sinergie scoperte ('+Object.keys(SV.synSeen).length+'/'+SYN.length+')',SYN.map(y=>SV.synSeen[y.id]?'<div><b style="color:'+SYN_TIER[y.t][1]+'">'+y.ico+' '+y.n+'</b> <small style="opacity:.75">('+[...(y.w||[]).map(k=>NAMES[k].split(' ')[0]),...(y.p||[]).map(k=>PAS[k].n.split(' ')[0])].join(' + ')+')</small></div>':'<div style="opacity:.55">❔ ??? <small>(sinergia '+SYN_TIER[y.t][0].toLowerCase()+')</small></div>').join(''));
+  h+=box('✨ Oggetti speciali ('+Object.keys(SV.relSeen).length+'/'+Object.keys(RELICS).length+')',Object.keys(RELICS).map(k=>{const R=RELICS[k],L=R.lock&&!relicUnlocked(k);return '<div style="'+(L?'opacity:.55':'')+'"><b style="color:'+REL_TIER[R.r][1]+'">'+(SV.relSeen[k]?R.ico+' '+R.n:L?'🔒 '+R.n:'❔ '+R.n)+'</b>'+(L?' <small>— si sblocca: '+REL_LOCK[R.lock][0]+'</small>':'')+'</div>'}).join(''));
+  h+=box('🔓 Segreti ('+Object.keys(SV.secrets).length+'/'+Object.keys(SECRETS).length+')',Object.keys(SECRETS).map(k=>{const S=SECRETS[k];return SV.secrets[k]?'<div>'+S.ico+' <b>'+S.n+'</b>'+(k==='oro'?' <button id="goldTgl" class="b" style="width:auto;padding:2px 8px;font-size:12px;display:inline-block">'+(SV.cos.goldOn?'Attive':'Spente')+'</button>':'')+'</div>':'<div style="opacity:.6">❓ <i>'+S.hint+'</i></div>'}).join(''));
+  const CHN=id=>CHARS[id]?CHARS[id].name:id,MN={classic:'Classica',wave:'Ondate',td:'Tower Defense'};
+  h+=box('🕘 Ultime partite',SV.hist.length?SV.hist.map(x=>'<div style="margin:3px 0">'+(x.won?'🏆':'💀')+' <b>'+MN[x.mode]+'</b> · '+CHN(x.ch)+(x.tier?' · ⚔️'+x.tier:'')+'<br><small style="opacity:.8">'+(x.mode==='classic'?(x.t/60|0)+':'+('0'+x.t%60).slice(-2):'Ondata '+x.wave)+' · Liv. '+x.lvl+' · ☠ '+x.kills+' · '+x.top.map(wIcon).join('')+' '+x.syn.map(id=>SYN_BY[id]?SYN_BY[id].ico:'').join('')+' '+x.rel.map(k=>RELICS[k]?RELICS[k].ico:'').join('')+'</small></div>').join(''):'<div style="opacity:.6">Nessuna partita ancora.</div>');
+  wrap.innerHTML=h;ov.appendChild(wrap);
+  const g=wrap.querySelector('#goldTgl');if(g)g.onclick=()=>{SV.cos.goldOn=SV.cos.goldOn?0:1;sv();sfx('click');statsUI()};
+  btn('⬅ Indietro',menu,'primary');
+  ov.style.display='flex';
+}
+(function(){
+  const _menu=menu;
+  menu=function(){
+    const r=_menu.apply(this,arguments);
+    const g=ov.querySelector('.grid2');
+    if(g){btn('📊 Statistiche',statsUI);const b=ov.lastChild;g.appendChild(b)}
+    // segreto: le mutande d'oro (tocca il titolo 10 volte)
+    const ti=document.getElementById('menuRoot');
+    if(ti){ti.style.cursor='pointer';ti.onclick=()=>{RUN.titleTaps=(RUN.titleTaps||0)+1;ti.style.transform='rotate(-3deg) scale('+(1+RUN.titleTaps*.02)+')';if(RUN.titleTaps>=10&&!SV.secrets.oro){SV.cos.goldOn=1;secret('oro');menu()}}}
     return r;
   };
 })();
