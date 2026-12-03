@@ -134,6 +134,11 @@ body:has(#ov[style*="flex"] #menuRoot) #sbar{visibility:hidden}
 .synHint{margin-top:4px;font-size:11px;padding:2px 6px;border-radius:6px;display:inline-block;background:rgba(10,5,20,.45)}
 .relCard{border-width:3px!important}
 .rarR{color:#4cc9f0}.rarE{color:#c77dff}.rarL{color:#ffd23f}
+/* ===== eventi ===== */
+@keyframes evBob{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}
+.evArt{font-size:64px;line-height:1;animation:evBob 1.6s ease-in-out infinite;filter:drop-shadow(0 6px 0 rgba(0,0,0,.4))}
+.evChoice small{display:block;font-family:system-ui;font-size:12px;opacity:.85;margin-top:3px}
+.evChoice.off{opacity:.4}
 </style>
 </head>
 <body>
@@ -869,7 +874,7 @@ function update(dt){
 
     spawn-=dt;
     if(spawn<=0){
-      spawn=Math.max(.25,1.1-t/90)/tierCount();
+      spawn=Math.max(.25,1.1-t/90)/tierCount()/evMul('spawn');
       const a=Math.random()*6.28,r=Math.max(W,H)*.65;
       const ro=Math.random(),ty=pickClassicType(ro);
       const bh=15+t/6,bs=45+Math.min(t,120)/3;
@@ -2612,7 +2617,7 @@ function draw() {
   drawWorldFX();
   drawPet();
   // --- AT ---
-  addLight(P.x, P.y - 10, gameMode === 'td' ? 160 : 300, 1);
+  addLight(P.x, P.y - 10, gameMode === 'td' ? 160 : evOn('nebbia') ? 150 : 300, 1);
   drawPlayerRing();
   if (P.inv > 0) { ctx.save(); ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 30); drawAT(P.x, P.y); ctx.restore(); glow(P.x, P.y - 10, 46, 'rgba(255,240,180,.35)'); }
   else drawAT(P.x, P.y);
@@ -2628,7 +2633,7 @@ function draw() {
   const LS = 0.5;
   if (!QUAL.low && !menuView()) {
   if (LM.width !== Math.ceil(W * LS) || LM.height !== Math.ceil(H * LS)) { LM.width = Math.ceil(W * LS); LM.height = Math.ceil(H * LS); }
-  LG.globalCompositeOperation = 'source-over'; LG.clearRect(0, 0, LM.width, LM.height); LG.fillStyle = gameMode === 'td' ? 'rgba(6,3,16,.4)' : mapInfo().dark; LG.fillRect(0, 0, LM.width, LM.height);
+  LG.globalCompositeOperation = 'source-over'; LG.clearRect(0, 0, LM.width, LM.height); LG.fillStyle = gameMode === 'td' ? 'rgba(6,3,16,.4)' : (evOn('nebbia') ? 'rgba(10,8,18,.9)' : mapInfo().dark); LG.fillRect(0, 0, LM.width, LM.height);
   LG.globalCompositeOperation = 'destination-out';
   for (let i = 0; i < lightList.length; i += 4) {
     const sx = ((lightList[i] - camX) * Z + SCX) * LS, sy = ((lightList[i + 1] - camY) * Z + SCY) * LS, r = lightList[i + 2] * LS * Z;
@@ -3095,9 +3100,9 @@ function petBuff(k){
 function dmgMul(w){return (CH().dmg||1)*(1+.1*pasLv('spinach'))*(1+petBuff('dmg'))*RUN.dmgBuff*(RUN.fus[w]?1.6:1)}
 function critChance(){return .04*pasLv('clover')+.02*SV.up.luck}
 function luckMul(){return 1+.2*pasLv('clover')+.1*SV.up.luck}
-function xpMul(){return (CH().xp||1)*(1+.1*pasLv('book'))*(1+.05*SV.up.xp)*(1+petBuff('xp'))}
+function xpMul(){return (CH().xp||1)*(1+.1*pasLv('book'))*(1+.05*SV.up.xp)*(1+petBuff('xp'))*evMul('xp')}
 function cdMul(){return Math.max(.5,1-.07*pasLv('deo'))}
-function spdMul(){return (CH().spd||1)*(1+.08*pasLv('slippers'))*(1+petBuff('spd'))}
+function spdMul(){return (CH().spd||1)*(1+.08*pasLv('slippers'))*(1+petBuff('spd'))*evMul('pspd')}
 function dmgTakenMul(){return Math.max(.5,1-.07*pasLv('robe'))*tierDmg()}
 function regenRate(){return (CH().regen||0)+.25*pasLv('pillow')+petBuff('regen')}
 function runTick(dt){
@@ -3403,7 +3408,7 @@ function tuneEnemy(e){
   if(!e)return;
   const k={s:[1.3,.8,18],x:[.7,1.45,16],d:[3,.65,22]}[e.ty];
   if(k){e.hp*=k[0];e.sp*=k[1];if(e.pathSp)e.pathSp*=Math.min(1,k[1]);e.r=k[2]}
-  const m=mapInfo();e.hp*=m.hp*tierHp();e.sp*=m.sp*tierSp();
+  const m=mapInfo();e.hp*=m.hp*tierHp();e.sp*=m.sp*tierSp()*evMul('espd');
   e.mh=e.hp;
   if(gameMode==='wave'&&wave>=5&&RUN.waveElite!==wave&&!isBossWave(wave)&&waveToSpawn<=waveEnemyCount(wave)*.75){RUN.waveElite=wave;makeElite(e)}
 }
@@ -3514,6 +3519,7 @@ function openChest(d){
   const later=(fn,ms)=>timers.push(setTimeout(fn,ms));
   const finish=()=>{
     if(finished)return;finished=true;timers.forEach(clearTimeout);
+    if(!slots.isConnected)return; // la schermata è stata sostituita: niente da completare
     slots.querySelectorAll('.chSlot').forEach((el,i)=>{const [ic,lb]=rewardIcon(rewards[i]);el.innerHTML=ic+'<small>'+lb+'</small>';el.classList.add('done')});
     if(n===5&&!ov.querySelector('.chJack')){const j=document.createElement('div');j.className='chJack';j.textContent='JACKPOT ×5!';ov.insertBefore(j,slots)}
     info.innerHTML=rewards.map(rewardName).join('<br>');
@@ -3533,7 +3539,7 @@ function openChest(d){
       const el=document.createElement('div');el.className='chSlot';el.style.animationDelay=(i*.08)+'s';slots.appendChild(el);
       let speed=55,elapsed=0;const stopAt=900+i*450;
       const tick=()=>{
-        if(finished)return;
+        if(finished||!el.isConnected)return;
         const o=pool[Math.random()*pool.length|0],[ic,lb]=rewardIcon(o);el.innerHTML=ic+'<small>'+lb+'</small>';
         try{sfx('click')}catch(e){}
         elapsed+=speed;speed*=1.09;
@@ -4602,6 +4608,182 @@ setInterval(()=>{
     return h;
   };
 })();
+
+// =====================================================================
+// EVENTI CASUALI: un segnale compare sulla mappa, raggiungilo e scegli
+// =====================================================================
+const EVENTS={
+  mercante:{ico:'🧙',w:3,t:'Il Signor Calzetti',d:'Un ometto con un impermeabile pieno di calzini ti fa l’occhiolino: «Roba di qualità, quasi pulita!»',ch:()=>[
+    {t:'🎁 Oggetto speciale misterioso',sub:'25 🧀 raccolti in questa partita',cost:25,ok:()=>relicPool().length>0,fn:()=>relicChoice('Il Signor Calzetti apre l’impermeabile...'),keep:1},
+    {t:'⬆️ Potenzia un’arma a caso',sub:'12 🧀',cost:12,ok:()=>ownedUpgradable().length>0,fn:()=>upRandomWeapon()},
+    {t:'❤️ Cura completa',sub:'8 🧀',cost:8,fn:()=>{P.hp=P.mh}},
+    {t:'👋 No grazie',sub:'Il Signor Calzetti se ne va offeso',fn:()=>{}}]},
+  patto:{ico:'😈',w:2,t:'Il Patto del Puzzo',d:'Una voce dalle fogne: «Resisti 40 secondi alla mia orda... e il tesoro è tuo.»',ch:()=>[
+    {t:'🤝 Accetto il patto',sub:'40 s con nemici ×2,5 e più veloci. Se sopravvivi: cassa d’oro e 30 🧀',fn:()=>evStart('patto',40)},
+    {t:'🙅 Meglio di no',sub:'La voce ride e sparisce: nessun effetto',fn:()=>{}}]},
+  tesoro:{ico:'💰',w:3,t:'Tesoro Sepolto',d:'Una X disegnata col gesso e un cartello: «NON SCAVARE. Firmato: gli scheletri».',ch:()=>[
+    {t:'⛏️ Scava',sub:'Un forziere... e 12 scheletri arrabbiati',fn:()=>{const m=RUN.evM;D.push({x:m.x,y:m.y,k:'ch'});for(let i=0;i<12;i++){const a=i*.52;E.push({ty:'j',x:m.x+Math.cos(a)*90,y:m.y+Math.sin(a)*90,hp:(30+t/8)*tierHp(),sp:85,f:0,s:'',hurt:0,walk:0,r:14})}X.push({x:m.x,y:m.y,l:.5,r:90});spawnP(m.x,m.y,30,'#c9a37a',140,.6,'smoke')}},
+    {t:'🚶 Lascia stare',sub:'Trovi solo 5 🧀 per terra',fn:()=>{cheese+=5}}]},
+  orda:{ico:'🧦',w:2,t:'L’Orda dei Calzini Sporchi',d:'Mille calzini spaiati hanno preso vita e vogliono vendetta!',ch:()=>[
+    {t:'⚔️ Affrontali',sub:'36 nemici velocissimi: sconfiggili entro 45 s per un level-up e 20 🧀',fn:()=>{for(let i=0;i<36;i++){const a=i*.1745,r=Math.max(W,H)*.55;E.push({ty:'l',x:P.x+Math.cos(a)*r,y:P.y+Math.sin(a)*r,hp:(14+t/7)*tierHp(),sp:120,f:0,s:'',hurt:0,walk:0,r:16,kbx:0,kby:0,horde:1})}evStart('orda',45)}},
+    {t:'🏃 Scappa',sub:'Inciampi in un calzino: −20% velocità per 20 s',fn:()=>evStart('inciampo',20)}]},
+  temporale:{ico:'⛈️',w:2,t:'Temporale in Cantina',d:'Nuvoloni neri sotto il soffitto. Qualcuno ha lasciato aperta la finestra del cielo.',ch:()=>[
+    {t:'⚡ Balla sotto la pioggia',sub:'30 s di fulmini sui nemici... e ogni tanto vicino a te!',fn:()=>evStart('temporale',30)},
+    {t:'☂️ Apri l’ombrello',sub:'Niente fulmini, ma −20% velocità per 30 s',fn:()=>evStart('ombrello',30)}]},
+  nebbia:{ico:'🌫️',w:2,t:'Nebbia Fittissima',d:'Una nebbia così densa che si potrebbe spalmare sul pane.',ch:()=>[
+    {t:'🔦 Avanza alla cieca',sub:'40 s: vedi molto meno, ma esperienza doppia',fn:()=>evStart('nebbia',40)},
+    {t:'🍵 Fermati a bere un tè',sub:'Recuperi il 20% della vita e aspetti che passi',fn:()=>{P.hp=Math.min(P.mh,P.hp+P.mh*.2)}}]},
+  sfida:{ico:'🎩',w:2,t:'Lo Sfidante Misterioso',d:'',ch:()=>{const c=RUN.evM.ch;return [
+    {t:'🤝 Accetto la sfida',sub:'Vinci: oggetto speciale (o 50 🧀). Perdi: −15% vita massima per questa partita',fn:()=>evStart('sfida',c.time,{kind:c.kind,goal:c.goal,k0:kills,s0:socks})},
+    {t:'🙅 Rifiuto',sub:'Paghi la penale da fifone: −5 🧀',fn:()=>{cheese=Math.max(0,cheese-5)}}]}},
+  bagno:{ico:'🚽',w:2,t:'Il Bagno Pubblico',d:'Andrea ha un bisogno urgentissimo. Davanti c’è un bagno pubblico... con la fila.',ch:()=>[
+    {t:'🚪 Entra',sub:'Recuperi il 60% della vita e niente più veleno... ma all’uscita ti aspetta un élite',fn:()=>{P.hp=Math.min(P.mh,P.hp+P.mh*.6);P.ps=0;const a=Math.random()*6.28,e={ty:'b',x:P.x+Math.cos(a)*220,y:P.y+Math.sin(a)*220,hp:(15+t/6)*5,sp:50,f:0,s:'',hurt:0,walk:0,r:26,kbx:0,kby:0};E.push(e);tuneEnemy(e);makeElite(e)}},
+    {t:'😬 Trattieni',sub:'Scatto con scoreggia +1 livello, ma −10% velocità per 25 s (e lasci una scia tossica)',ok:()=>wp.fart<maxWeaponLvl(),fn:()=>{wp.fart++;evStart('trattieni',25)}}]},
+  tv:{ico:'📺',w:2,t:'La Televendita di Piergiorgio',d:'«Solo per oggi, il Set di Coltelli Supremo a soli 15 formaggi! Taglia anche le scarpe!»',ch:()=>[
+    {t:'💳 Compra',sub:'15 🧀: Coltellino del nonno +2 livelli',cost:15,ok:()=>wp.knife<maxWeaponLvl(),fn:()=>{wp.knife=Math.min(maxWeaponLvl(),wp.knife+2);floatDmg(P.x,P.y-60,NAMES.knife+' Lv.'+wp.knife,'#4cc9f0')}},
+    {t:'🔨 Rompi la TV',sub:'La TV esplode: danni ai nemici vicini e 3 🧀 di monete',fn:()=>{const m=RUN.evM;X.push({x:m.x,y:m.y,l:.6,r:170});camShake=.35;spawnP(m.x,m.y,36,'#4cc9f0',200,.6,'spark');for(const e of E)if(!e.dead&&e.ty!=='t'&&(e.x-m.x)**2+(e.y-m.y)**2<170*170)hit(e,60+lvl*5,'tr');cheese+=3}}]},
+  slot:{ico:'🎰',w:2,t:'La Slot del Nonno',d:'Una slot machine arrugginita. Il Nonno giura che è truccata... a tuo favore.',ch:()=>[
+    {t:'🪙 Gioca',sub:'10 🧀: arma potenziata, oggetto speciale... o niente',cost:10,keep:1,fn:()=>{const r=Math.random();if(r<.45&&ownedUpgradable().length){upRandomWeapon();ov.style.display='none';paused=false}else if(r<.65&&relicPool().length)relicChoice('JACKPOT! Il Nonno non ci crede.');else{floatDmg(P.x,P.y-60,'🍋🍋🍒 NIENTE! Il Nonno ride.','#ff9ecd');ov.style.display='none';paused=false}}},
+    {t:'🚶 Vai via',sub:'Il Nonno ti regala una caramella: +15 vita',fn:()=>{P.hp=Math.min(P.mh,P.hp+15)}}]},
+  leggenda:{ico:'🌟',w:.25,t:'Il Calzino Leggendario',d:'Un calzino d’oro fluttua a mezz’aria, circondato da una musica celestiale. Si dice che sia appartenuto al primo Andrea.',ch:()=>[
+    {t:'✨ Prendilo',sub:'Un oggetto speciale leggendario (o 100 🧀)',keep:1,fn:()=>{secret('calzino');if(pickRelics(1,'L').length)relicChoice('Il calzino si trasforma...','L');else{cheese+=100;ov.style.display='none';paused=false}}},
+    {t:'🙏 Lascialo dov’è',sub:'Il calzino ti benedice: vita massima +20%',fn:()=>{secret('calzino');P.mh*=1.2;P.hp=Math.min(P.mh,P.hp+P.mh*.2)}}]},
+};
+const EV_TIMED={
+  patto:{ico:'😈',n:'Patto del Puzzo'},orda:{ico:'🧦',n:'Orda dei Calzini'},inciampo:{ico:'🤕',n:'Caviglia storta'},temporale:{ico:'⛈️',n:'Temporale'},
+  ombrello:{ico:'☂️',n:'Ombrello aperto'},nebbia:{ico:'🌫️',n:'Nebbia'},sfida:{ico:'🎩',n:'Sfida'},trattieni:{ico:'😬',n:'Trattenendo...'},
+};
+const SFIDE=[{kind:'kill',goal:60,time:30,txt:'Sconfiggi 60 nemici in 30 secondi'},{kind:'nohit',goal:20,time:20,txt:'Non farti colpire per 20 secondi'},{kind:'socks',goal:25,time:25,txt:'Raccogli 25 calzini in 25 secondi'}];
+const SECRETS={statua:{ico:'🗿',n:'La Statua',hint:'Resta completamente immobile a lungo durante una partita...',ch:50},oro:{ico:'🩲',n:'Mutande d’Oro',hint:'Il titolo del menu nasconde qualcosa: toccalo tante volte.',ch:0},puro:{ico:'⚔️',n:'Purista',hint:'Sconfiggi un boss avendo una sola arma.',ch:100},calzino:{ico:'🌟',n:'Il Calzino Leggendario',hint:'Un evento rarissimo che compare per caso...',ch:50}};
+function secret(id){if(!SECRETS[id]||SV.secrets[id])return;SV.secrets[id]=1;const S=SECRETS[id];if(S.ch)SV.ch+=S.ch;floatDmg(P.x,P.y-96,'🔓 '+tr('SEGRETO')+': '+S.ico+' '+tr(S.n)+(S.ch?' (+'+S.ch+' 🧀)':''),'#ffd23f');try{sfx('victory')}catch(e){}sv()}
+function evOn(id){return !!(RUN.evA&&RUN.evA.id===id&&RUN.active)}
+function evMul(k){
+  if(!RUN.evA||!RUN.active)return 1;const id=RUN.evA.id;
+  if(k==='spawn'&&id==='patto')return 2.5;
+  if(k==='espd'&&id==='patto')return 1.2;
+  if(k==='pspd')return id==='inciampo'||id==='ombrello'?.8:id==='trattieni'?.9:1;
+  if(k==='xp'&&id==='nebbia')return 2;
+  return 1;
+}
+function ownedUpgradable(){const m=maxWeaponLvl();return Object.keys(wp).filter(k=>wp[k]>0&&wp[k]<m)}
+function upRandomWeapon(){const o=ownedUpgradable();if(!o.length)return;const k=o[Math.random()*o.length|0];wp[k]++;floatDmg(P.x,P.y-60,NAMES[k]+' Lv.'+wp[k],'#4cc9f0')}
+function evStart(id,dur,data){RUN.evA=Object.assign({id,l:dur,m:dur,tk:0},data||{})}
+function evEnd(win,msg){
+  const a=RUN.evA;RUN.evA=null;if(!a)return;
+  if(msg)floatDmg(P.x,P.y-80,msg,win?'#80ed99':'#ff6b6b');
+}
+function evPick(){
+  const pool=Object.keys(EVENTS).filter(k=>k!==RUN.evLast&&!(k==='mercante'&&RUN.evMerc>=2));
+  let tot=0;for(const k of pool)tot+=EVENTS[k].w;let r=Math.random()*tot;
+  for(const k of pool){r-=EVENTS[k].w;if(r<0)return k}return pool[0];
+}
+function evSpawn(){
+  const id=evPick(),a=Math.random()*6.28,d=230+Math.random()*90;
+  RUN.evM={id,x:P.x+Math.cos(a)*d,y:P.y+Math.sin(a)*d,l:45};
+  if(id==='sfida')RUN.evM.ch=SFIDE[Math.random()*SFIDE.length|0];
+  floatDmg(P.x,P.y-80,'❗ '+tr('Qualcosa di strano è comparso!'),'#c77dff');
+}
+function evOpen(){
+  const m=RUN.evM,ev=EVENTS[m.id];RUN.evM=null;RUN.evLast=m.id;if(m.id==='mercante')RUN.evMerc=(RUN.evMerc||0)+1;
+  RUN.evM=m;paused=true;joy=null;
+  const desc=m.id==='sfida'?'Un tizio in smoking e mutande ti punta il dito: «'+m.ch.txt+'. Ci stai?»':ev.d;
+  ov.innerHTML='<div class="evArt">'+ev.ico+'</div><h2 class="rayTitle">'+ev.t+'</h2><p style="max-width:360px">'+desc+'</p>'+(ev.ch().some(c=>c.cost)?'<p style="font-size:13px;opacity:.8">Hai <b>'+cheese+' 🧀</b> raccolti in questa partita</p>':'');
+  for(const c of ev.ch()){
+    const can=(!c.cost||cheese>=c.cost)&&(!c.ok||c.ok());
+    btn('<b>'+c.t+'</b><small>'+c.sub+'</small>',()=>{
+      if(!can)return;
+      if(c.cost)cheese-=c.cost;
+      RUN.evDone=(RUN.evDone||0)+1;SV.st.events++;
+      ov.style.display='none';paused=false;
+      c.fn();
+      if(!c.keep&&!paused){ov.style.display='none';paused=false}
+      RUN.evM=null;
+    });
+    const b=ov.lastChild;b.classList.add('evChoice');if(!can)b.classList.add('off');
+  }
+  ov.style.display='flex';
+}
+RUN_TICKS.push(dt=>{
+  if(!RUN.active||gameMode==='td'||!RUN.syn)return;
+  // comparsa del segnale
+  if(RUN.evM&&!paused){RUN.evM.l-=dt;if(RUN.evM.l<=0)RUN.evM=null;else if(Math.hypot(P.x-RUN.evM.x,P.y-RUN.evM.y)<46){evOpen();return}}
+  RUN.evT=(RUN.evT??50)-dt;
+  const busy=RUN.evM||RUN.evA||E.some(e=>e.ty==='k')||(gameMode==='wave'&&wavePhase==='clear');
+  if(RUN.evT<=0&&!busy&&t>40){RUN.evT=75+Math.random()*30;evSpawn()}
+  // eventi a tempo
+  const a=RUN.evA;if(!a)return;
+  a.l-=dt;a.tk-=dt;
+  if(a.id==='patto'&&a.l<=0){D.push({x:P.x+30,y:P.y,k:'chb'});cheese+=30;return evEnd(true,'😈 PATTO RISPETTATO! TESORO!')}
+  if(a.id==='orda'){if(!E.some(e=>e.horde&&!e.dead)){cheese+=20;evEnd(true,'🧦 ORDA SCONFITTA!');levelUp();return}if(a.l<=0)return evEnd(false,'L’orda è ancora qui...')}
+  if(a.id==='temporale'){
+    RUN.rainT=(RUN.rainT||0)-dt;
+    if(a.tk<=0){a.tk=1.2;const on=E.filter(e=>!e.dead&&e.ty!=='t'&&Math.abs(e.x-P.x)<W*.5&&Math.abs(e.y-P.y)<H*.5);if(on.length){const g=on[Math.random()*on.length|0];tele({k:'circle',x:g.x,y:g.y,r:58,t:.5,col:'255,240,120',fn:z=>{RUN.bolt={x:z.x,y:z.y,l:.18};X.push({x:z.x,y:z.y,l:.35,r:60,w:1});for(const e of E)if(!e.dead&&e.ty!=='t'&&(e.x-z.x)**2+(e.y-z.y)**2<3600)hit(e,60+lvl*5,'drone')}})}}
+    a.pk=(a.pk??3)-dt;if(a.pk<=0){a.pk=4;const r=Math.random()*60,an=Math.random()*6.28;tele({k:'circle',x:P.x+Math.cos(an)*r,y:P.y+Math.sin(an)*r,r:60,t:.9,col:'255,240,120',hurtP:1,dmg:15,fn:z=>{RUN.bolt={x:z.x,y:z.y,l:.18};X.push({x:z.x,y:z.y,l:.35,r:60,w:1})}})}
+  }
+  if(a.id==='trattieni'&&a.tk<=0){a.tk=1;RUN.clouds.push({x:P.x,y:P.y,l:2,tk:0});if(RUN.clouds.length>10)RUN.clouds.shift()}
+  if(a.id==='sfida'){
+    let prog=0,fail=false;
+    if(a.kind==='kill')prog=kills-a.k0;
+    else if(a.kind==='socks')prog=socks-a.s0;
+    else{prog=a.m-Math.max(0,a.l);if(P._hp0-P.hp>.01&&!(P.inv>0))fail=true}
+    a.prog=prog;
+    const win=a.kind==='nohit'?a.l<=0&&!fail:prog>=a.goal;
+    if(win){evEnd(true,'🎩 SFIDA VINTA!');if(relicPool().length)relicChoice('Lo Sfidante applaude e ti consegna un premio.');else cheese+=50;return}
+    if(fail||a.l<=0){P.mh*=.85;P.hp=Math.min(P.hp,P.mh);return evEnd(false,'🎩 SFIDA PERSA: −15% VITA MASSIMA')}
+  }
+  if(a&&RUN.evA&&a.l<=0)evEnd(true,'');
+  if(RUN.bolt)RUN.bolt.l-=dt;
+});
+// segnale sulla mappa, fulmini, pioggia, barra dell'evento e indicatore ai bordi
+(function(){
+  const _w=drawWorldFX;
+  drawWorldFX=function(){
+    _w();
+    const m=RUN.evM;
+    if(m&&RUN.active&&gameMode!=='td'){
+      const bob=Math.sin(performance.now()/300)*5,pulse=.75+.25*Math.sin(performance.now()/180);
+      ctx.save();ctx.globalCompositeOperation='lighter';
+      ctx.fillStyle=lgrad(ctx,0,m.y-160,0,m.y,[[0,'rgba(199,125,255,0)'],[1,'rgba(199,125,255,.45)']]);ctx.fillRect(m.x-20,m.y-160,40,160);ctx.restore();
+      glow(m.x,m.y,60,'rgba(199,125,255,.5)',pulse);
+      ctx.save();ctx.translate(m.x,m.y+8);ctx.scale(1,.38);ctx.strokeStyle='rgba(230,200,255,.9)';ctx.lineWidth=4;ctx.setLineDash([10,8]);ctx.lineDashOffset=-performance.now()/40;ctx.beginPath();ctx.arc(0,0,34,0,6.28);ctx.stroke();ctx.restore();
+      ctx.font='38px serif';ctx.textAlign='center';ctx.fillText(EVENTS[m.id].ico,m.x,m.y-12+bob);
+      ctx.font='22px '+FONT;ctx.lineWidth=5;ctx.strokeStyle=INK;ctx.strokeText('!',m.x+22,m.y-44+bob);ctx.fillStyle='#ffd23f';ctx.fillText('!',m.x+22,m.y-44+bob);
+      addLight(m.x,m.y-20,110,.8);
+    }
+    const b=RUN.bolt;
+    if(b&&b.l>0){ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle='rgba(255,250,200,'+(b.l*5)+')';ctx.lineWidth=5;ctx.beginPath();let x=b.x,y=b.y-420;ctx.moveTo(x,y);for(let i=0;i<7;i++){x=b.x+(Math.random()-.5)*50*(1-i/7);y+=60;ctx.lineTo(x,y)}ctx.lineTo(b.x,b.y);ctx.stroke();ctx.restore();addLight(b.x,b.y,200,1)}
+    if(evOn('ombrello')){ctx.font='34px serif';ctx.textAlign='center';ctx.fillText('☂️',P.x,P.y-62)}
+  };
+  const _s=drawScreenFX;
+  drawScreenFX=function(camX,camY,Z,SCX,SCY){
+    const r=_s.apply(this,arguments);
+    if(!RUN.active||gameMode==='td'||over)return r;
+    if(evOn('temporale')||evOn('ombrello')){ctx.save();ctx.strokeStyle='rgba(170,200,255,.35)';ctx.lineWidth=1.5;const T=performance.now()/1000;for(let i=0;i<70;i++){const x=((i*97.3+T*90)%(W+60))-30,y=((i*53.1+T*700)%(H+60))-30;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-6,y+16);ctx.stroke()}ctx.restore()}
+    const m=RUN.evM;
+    if(m){const sx=(m.x-camX)*Z+SCX,sy=(m.y-camY)*Z+SCY;if(sx<0||sx>W||sy<60||sy>H){const cx=W/2,cy=H/2,dx=sx-cx,dy=sy-cy,k=Math.min((dx>0?W-26-cx:26-cx)/dx,(dy>0?H-116-cy:HUD_BOTTOM+56-cy)/dy),px=cx+dx*k,py=cy+dy*k,a=Math.atan2(dy,dx);
+      ctx.save();ctx.translate(px,py);ctx.save();ctx.rotate(a);ctx.fillStyle='#c77dff';ctx.beginPath();ctx.moveTo(27,0);ctx.lineTo(15,-8);ctx.lineTo(15,8);ctx.closePath();ctx.fill();ctx.restore();
+      ctx.fillStyle='rgba(18,10,30,.85)';ctx.beginPath();ctx.arc(0,0,16,0,6.28);ctx.fill();ctx.strokeStyle='#c77dff';ctx.lineWidth=2.5;ctx.stroke();ctx.font='17px serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('❗',0,1);ctx.restore();ctx.textBaseline='alphabetic'}}
+    const a=RUN.evA;
+    if(a){
+      const info=EV_TIMED[a.id]||{ico:'⏱',n:a.id},w=Math.min(W-60,300),x=(W-w)/2,y=H-150,fr=Math.max(0,a.l/a.m);
+      let txt=info.ico+' '+tr(info.n)+' · '+Math.ceil(Math.max(0,a.l))+'s';
+      if(a.id==='sfida')txt+='  ('+Math.floor(a.prog||0)+'/'+a.goal+')';
+      if(a.id==='orda')txt+='  ('+E.filter(e=>e.horde&&!e.dead).length+' '+tr('rimasti')+')';
+      ctx.fillStyle='rgba(18,10,30,.82)';ctx.beginPath();ctx.roundRect(x-4,y-22,w+8,34,10);ctx.fill();
+      ctx.fillStyle='#c77dff';ctx.beginPath();ctx.roundRect(x,y+2,w*fr,6,3);ctx.fill();
+      ctx.font='13px '+FONT;ctx.textAlign='center';ctx.fillStyle='#fff';ctx.fillText(txt,W/2,y-4);
+    }
+    return r;
+  };
+})();
+(function(){const _nr=newRun;newRun=function(){const r=_nr.apply(this,arguments);Object.assign(RUN,{evT:50,evM:null,evA:null,evLast:'',evMerc:0,bolt:null});return r}})();
+// risoluzione automatica (solo per i test automatici di bilanciamento)
+function autoResolve(){
+  if(!window.__auto)return false;
+  const rc=ov.querySelectorAll('.relCard');if(rc.length){rc[0].click();return true}
+  const ch=[...ov.querySelectorAll('.evChoice:not(.off)')];if(ch.length){ch[Math.random()*ch.length|0].click();return true}
+  return false;
+}
 // =====================================================================
 // RIFINITURE: opzioni, vibrazione, tutorial, lingua inglese
 // =====================================================================
