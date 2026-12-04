@@ -126,6 +126,11 @@ body:has(#ov[style*="flex"] #menuRoot) :is(#hud,#curbar,#bar-wrap,#hpbar-wrap,#p
 #menuHero canvas{flex:none;width:96px;height:110px;animation:heroBob 1.6s ease-in-out infinite;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35))}
 #menuHero>div{flex:1;text-align:left}
 #menuHero p{margin:2px 0!important;font-size:14px!important;max-width:none!important}
+@keyframes heroWin{0%,100%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-22px) scale(.95,1.06)}55%{transform:translateY(0) scale(1.08,.92)}70%{transform:translateY(-6px) scale(1,1)}}
+.heroWin{width:96px;height:110px;animation:heroWin 1.1s var(--ease-out) infinite;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35))}
+.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}
+.confetti i{position:absolute;top:-12px;width:8px;height:13px;border-radius:2px;animation:confFall 2s linear forwards}
+@keyframes confFall{to{top:105%;margin-left:40px;transform:rotate(540deg)}}
 @keyframes heroBob{0%,100%{transform:translateY(0) scaleY(1)}50%{transform:translateY(-5px) scaleY(1.02)}}
 /* ===== sinergie e oggetti speciali ===== */
 #sbar{position:fixed;left:10px;display:flex;flex-wrap:wrap;gap:4px;max-width:70%;z-index:10;pointer-events:none}
@@ -1787,6 +1792,30 @@ function drawSpr(s, x, y, sx = 1, sy = 1, rot = 0, flash = 0) {
   ctx.restore();
 }
 
+// ---------- Grafica 2.0: onde d'urto (solo grafica, nessun effetto sul gioco) ----------
+const RINGS = [];
+function ring(x, y, r, col, dur = 0.5, w = 5) { const cap = [10, 24, 40][QUAL.lvl]; while (RINGS.length >= cap) RINGS.shift(); RINGS.push({ x, y, r, col, t0: t, dur, w }); }
+function drawRings() {
+  for (let i = RINGS.length - 1; i >= 0; i--) {
+    const g = RINGS[i], k = (t - g.t0) / g.dur; if (k >= 1 || k < 0) { RINGS.splice(i, 1); continue; }
+    const e = 1 - (1 - k) * (1 - k) * (1 - k);
+    ctx.globalAlpha = (1 - k) * 0.9; ctx.strokeStyle = g.col; ctx.lineWidth = g.w * (1 - k) + 1;
+    ctx.beginPath(); ctx.arc(g.x, g.y, g.r * (0.2 + 0.8 * e), 0, 6.28); ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+// corona dell'élite: forma propria (non solo colore) per riconoscerla subito
+function eliteBadge() {
+  return sprite('elite_badge', 30, 26, 15, 16, () => {
+    ctx.fillStyle = lgrad(ctx, 0, -12, 0, 6, [[0, '#ffe98a'], [1, '#e09b00']]);
+    ctx.beginPath(); ctx.moveTo(-12, 6); ctx.lineTo(-13, -8); ctx.lineTo(-6, -2); ctx.lineTo(0, -12); ctx.lineTo(6, -2); ctx.lineTo(13, -8); ctx.lineTo(12, 6); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c1121f'; ctx.beginPath(); ctx.arc(0, 1, 4.6, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#fff'; ctx.fillRect(-0.9, -2.2, 1.8, 3.4); ctx.fillRect(-0.9, 2.2, 1.8, 1.6);
+    ctx.fillStyle = '#fff6c4'; for (const x of [-13, 0, 13]) { ctx.beginPath(); ctx.arc(x, x ? -8 : -12, 2, 0, 6.28); ctx.fill(); }
+  }, 1.4);
+}
+const easeBack = k => { const c = 1.7; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+
 // ---------- sprite di luce / bagliore ----------
 const GLOW = {};
 function glowSprite(col) {
@@ -2126,7 +2155,9 @@ function drawEnemy(e) {
   const squash = 1 + Math.sin(w * 2) * 0.04, hurtPunch = e.hurt > 0 ? 1 + e.hurt * 0.35 : 1;
   const face = (e.ty === 'k' || e.ty === 'b') ? 1 : (P.x < e.x ? -1 : 1);
   if (e.ty === 'k' && e.nm === 'XAV') glow(e.x, e.y - 40, 120, e.phase === 2 ? 'rgba(255,0,64,.28)' : 'rgba(123,44,191,.25)', 0.8 + 0.2 * Math.sin(t * 4));
-  const es = (e.el ? 1.4 : 1) * (e.fz != null ? 1 + (0.7 - e.fz) * 0.7 : 1);
+  const age = e._bt != null ? t - e._bt : 1, pop = e.ty !== 'k' && age >= 0 && age < 0.3 ? Math.max(0.05, easeBack(age / 0.3)) : 1;
+  const es = (e.el ? 1.4 : 1) * (e.fz != null ? 1 + (0.7 - e.fz) * 0.7 : 1) * pop;
+  if (e.el && QUAL.lvl > 0) { ctx.save(); ctx.translate(e.x, e.y + 10); ctx.scale(1, .42); ctx.globalAlpha = 0.35 + 0.25 * Math.sin(t * 6); ctx.strokeStyle = THEME.danger; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, 40 + 3 * Math.sin(t * 6), 0, 6.28); ctx.stroke(); ctx.restore(); }
   if (e.el) { glow(e.x, e.y - 12, 44, 'rgba(255,200,60,.5)', 0.75 + 0.25 * Math.sin(t * 5)); ctx.save(); ctx.translate(e.x, e.y + 10); ctx.scale(1, .42); ctx.rotate(t * 1.6); ctx.strokeStyle = 'rgba(255,210,63,.85)'; ctx.lineWidth = 4; ctx.setLineDash([14, 10]); ctx.beginPath(); ctx.arc(0, 0, 30, 0, 6.28); ctx.stroke(); ctx.restore(); }
   drawSpr(s, e.x, e.y - bob, face * squash * hurtPunch * es, (2 - squash) * hurtPunch * es, 0, e.f > 0 ? e.f / 0.18 : 0);
 }
@@ -2530,7 +2561,7 @@ function draw() {
     if (e.ty !== 't' && !onScr(e.x, e.y, e.ty === 'k' ? 160 : 80)) continue;
     if (e.ty === 't') { drawT(e); continue; }
     drawEnemy(e);
-    if (e.el) hpBar(e.x, e.y - 58, 44, Math.max(0, e.hp / e.mh), '#ffb703', 'ÉLITE');
+    if (e.el) { hpBar(e.x, e.y - 58, 44, Math.max(0, e.hp / e.mh), '#ffb703', 'ÉLITE'); drawSpr(eliteBadge(), e.x - 34, e.y - 60 + Math.sin(t * 4) * 1.5, 0.8, 0.8); }
     if (e.tr > 0) {
       ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 1.2; ctx.translate(e.x, e.y);
       for (let i = 0; i < 4; i++) { ctx.rotate(0.785); ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.stroke(); }
@@ -2539,7 +2570,7 @@ function draw() {
     }
     if (e.sl > 0) { glow(e.x, e.y, 26, 'rgba(120,200,255,.45)'); ctx.fillStyle = 'rgba(210,240,255,.85)'; for (let i = 0; i < 3; i++) { const a = t * 3 + i * 2.09; ctx.fillRect(e.x + Math.cos(a) * 14 - 1.5, e.y - 10 + Math.sin(a) * 6 - 1.5, 3, 3); } }
     if (e.ty === 'k') drawBossOverlay(e);
-    else if (e.ty === 'l') { ctx.font = '10px ' + FONT; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeText('LC', e.x, e.y - 24); ctx.fillStyle = '#fff'; ctx.fillText('LC', e.x, e.y - 24); }
+    else if (e.ty === 'l') { ctx.font = '11px ' + FONT; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = INK; ctx.strokeText('LC', e.x, e.y - 24); ctx.fillStyle = '#fff'; ctx.fillText('LC', e.x, e.y - 24); }
   }
 
   // --- angurie orbitanti, CT, carica dei boss ---
@@ -2643,6 +2674,7 @@ function draw() {
   if (P.inv > 0) { ctx.save(); ctx.globalAlpha = 0.55 + 0.35 * Math.sin(t * 30); drawAT(P.x, P.y); ctx.restore(); glow(P.x, P.y - 10, 46, 'rgba(255,240,180,.35)'); }
   else drawAT(P.x, P.y);
 
+  drawRings();
   drawTops(); drawAmbient();
   // --- polvere ambientale luminosa ---
   if (QUAL.lvl === 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter';
@@ -4329,6 +4361,32 @@ function setPortrait(){
     return r;
   };
 })();
+
+// ---- Grafica 2.0: comparsa dei nemici, ingresso e fasi dei boss, potere, vittoria (solo effetti visivi) ----
+function gfxEnemyTick(){
+  const near2=(Math.max(W,H)*0.75)**2;
+  for(const e of E){
+    if(e._bt==null){
+      e._bt=t;
+      if(QUAL.lvl>0&&e.ty!=='t'&&(e.x-P.x)**2+(e.y-P.y)**2<near2&&e.ty!=='k'){spawnP(e.x,e.y+8,4,'rgba(200,180,160,.8)',50,.35,'smoke');if(QUAL.lvl>1)ring(e.x,e.y+8,26,'rgba(230,220,255,.7)',.3,3)}
+    }
+    if(e.ty==='k'&&!e.dead){
+      if(!e._ent){e._ent=1;const c='rgba('+(BOSS_COL[e.nm]||'255,80,80')+',.95)';ring(e.x,e.y,e.mini?120:200,c,.9,9);ring(e.x,e.y,e.mini?70:120,'rgba(255,255,255,.9)',.6,5);spawnP(e.x,e.y+10,e.mini?12:26,'#b8a38a',160,.7,'smoke');camShake=Math.max(camShake,e.mini?.2:.4)}
+      const ph=bossPhaseOf(e);
+      if(e._phv==null)e._phv=ph;
+      else if(ph>e._phv){e._phv=ph;const c='rgba('+(BOSS_COL[e.nm]||'255,80,80')+',.95)';for(let i=0;i<3;i++)ring(e.x,e.y,120+i*70,c,.6+i*.15,8-i*2);spawnP(e.x,e.y,30,'#fff',200,.5,'spark');camShake=Math.max(camShake,.35)}
+    }
+  }
+}
+(function(){const _up=update;update=function(dt){const r=_up.apply(this,arguments);if(RUN.active&&!over)gfxEnemyTick();return r}})();
+(function(){const _ua=useAbility;useAbility=function(){const cd0=RUN.abCd,r=_ua.apply(this,arguments);if(RUN.active&&RUN.abCd>0&&cd0<=0){ring(P.x,P.y,150,THEME.warn,.55,8);ring(P.x,P.y,90,'rgba(255,255,255,.9)',.4,5)}return r}})();
+function confetti(host,n){
+  n=n||[0,18,32][QUAL.lvl];const box=document.createElement('div');box.className='confetti';
+  const cols=['#ffd23f','#ff4fd8','#4cc9f0','#7ae582','#ff8a1c','#fff'];
+  for(let i=0;i<n;i++){const s=document.createElement('i');s.style.cssText='left:'+(Math.random()*100)+'%;background:'+cols[i%cols.length]+';animation-delay:'+(Math.random()*.6).toFixed(2)+'s;animation-duration:'+(1.6+Math.random()*1.4).toFixed(2)+'s;transform:rotate('+(Math.random()*360|0)+'deg)';box.appendChild(s)}
+  host.appendChild(box);setTimeout(()=>box.remove(),3400);
+}
+(function(){const _v=victoryUI;victoryUI=function(){const r=_v.apply(this,arguments);try{const h=charImage(SV.char,2);h.className='heroWin';const t1=ov.querySelector('h1');if(t1)t1.after(h);confetti(ov)}catch(e){}return r}})();
 
 // ---- fascio di luce al level-up, rallentatore e lampo alla morte dei boss ----
 function slowTick(dt){if(RUN.slowmo>0){RUN.slowmo-=dt;return .3}return 1}
