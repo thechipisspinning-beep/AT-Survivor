@@ -2484,8 +2484,8 @@ function draw() {
   const nowMs = performance.now(), frameMs = QUAL.last ? nowMs - QUAL.last : 16; QUAL.last = nowMs;
   if (!paused && frameMs < 250) {
     QUAL.slow = frameMs > 28 ? QUAL.slow + frameMs / 1000 : Math.max(0, QUAL.slow - frameMs / 2000);
-    QUAL.fast = frameMs < 19 ? QUAL.fast + frameMs / 1000 : 0;
-    if (QUAL.slow > 3 && QUAL.auto > 0) { QUAL.auto--; QUAL.drops++; QUAL.slow = 0; QUAL.fast = 0; }
+    QUAL.fast = frameMs < 19 ? QUAL.fast + frameMs / 1000 : 0; QUAL.ema = (QUAL.ema || 16) * 0.92 + frameMs * 0.08;
+    if (QUAL.slow > 3 && QUAL.auto > 0) { QUAL.auto = QUAL.ema > 45 ? 0 : QUAL.auto - 1; QUAL.drops++; QUAL.slow = 0; QUAL.fast = 0; } // molto lento (<22 fps): subito bassa
     else if (QUAL.fast > 30 && QUAL.auto < 2 && QUAL.drops < 3) { QUAL.auto++; QUAL.fast = 0; }
   }
   const qo = SV.opt.q; QUAL.lvl = qo === 'high' ? 2 : qo === 'med' ? 1 : qo === 'low' ? 0 : QUAL.auto; QUAL.low = QUAL.lvl === 0; QUAL.med = QUAL.lvl === 1;
