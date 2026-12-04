@@ -2714,7 +2714,7 @@ function draw() {
   ctx.restore();
 
   // --- luce: buio con fori di luce ---
-  const LS = 0.5;
+  const LS = QUAL.lvl === 2 ? 0.5 : 0.34;
   if (!QUAL.low && !menuView()) {
   if (LM.width !== Math.ceil(W * LS) || LM.height !== Math.ceil(H * LS)) { LM.width = Math.ceil(W * LS); LM.height = Math.ceil(H * LS); }
   LG.globalCompositeOperation = 'source-over'; LG.clearRect(0, 0, LM.width, LM.height); LG.fillStyle = gameMode === 'td' ? 'rgba(6,3,16,.4)' : (evOn('nebbia') ? 'rgba(10,8,18,.9)' : mapInfo().dark); LG.fillRect(0, 0, LM.width, LM.height);
@@ -4376,7 +4376,7 @@ const isFus=w=>!!(RUN.fus&&RUN.fus[w]);
 function fusCol(o){return ['rgba(255,79,216,.75)','rgba(255,210,63,.75)','rgba(76,201,240,.75)','rgba(122,229,130,.75)'][((t*7|0)+(o||0))%4]}
 function fusTrail(b){
   ctx.globalCompositeOperation='lighter';
-  for(let k=0;k<=5;k++)glow(b.x-b.vx*.018*k,b.y-b.vy*.018*k,22-k*2.6,fusCol(k),.95-k*.14);
+  const nk=QUAL.lvl===2?5:2,st=5/nk;for(let j=0;j<=nk;j++){const k=j*st;glow(b.x-b.vx*.018*k,b.y-b.vy*.018*k,22-k*2.6,fusCol(j),.95-k*.14)}
   ctx.globalCompositeOperation='source-over';
   if(QUAL.lvl===2&&Math.random()<.12)spawnP(b.x,b.y,1,THEME.fus[Math.random()*4|0],30,.35,'spark');
 }
