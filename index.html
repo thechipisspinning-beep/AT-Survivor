@@ -126,6 +126,36 @@ body:has(#ov[style*="flex"] #menuRoot) :is(#hud,#curbar,#bar-wrap,#hpbar-wrap,#p
 #menuHero canvas{flex:none;width:96px;height:110px;animation:heroBob 1.6s ease-in-out infinite;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35))}
 #menuHero>div{flex:1;text-align:left}
 #menuHero p{margin:2px 0!important;font-size:14px!important;max-width:none!important}
+/* ===== Grafica 2.0: micro-animazioni (brevi, non bloccano i comandi) ===== */
+.b{transition:transform var(--t-fast) var(--ease-out),box-shadow var(--t-med),filter var(--t-fast),border-color var(--t-med)}
+@media (hover:hover){.b:hover{transform:translateY(-2px);filter:brightness(1.06)}}
+.b:active{transform:translateY(1px) scale(.97);filter:brightness(1.15)}
+#ov{animation:ovIn var(--t-med) var(--ease-out)}
+@keyframes ovIn{from{opacity:0}to{opacity:1}}
+#ov>.b:not(.cardIn){animation:btnIn .26s var(--ease-out) both}
+#ov>.b:nth-of-type(2){animation-delay:.03s}#ov>.b:nth-of-type(3){animation-delay:.06s}#ov>.b:nth-of-type(4){animation-delay:.09s}#ov>.b:nth-of-type(5){animation-delay:.12s}#ov>.b:nth-of-type(n+6){animation-delay:.15s}
+@keyframes btnIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.bought{animation:bought .55s var(--ease-out)}
+@keyframes bought{0%{box-shadow:0 0 0 0 rgba(122,229,130,.95);filter:brightness(1.4)}100%{box-shadow:0 0 0 18px rgba(122,229,130,0);filter:none}}
+.denied{animation:denied .35s}
+@keyframes denied{20%{transform:translateX(-6px)}40%{transform:translateX(6px)}60%{transform:translateX(-4px)}80%{transform:translateX(3px)}}
+.fxChip{position:fixed;pointer-events:none;z-index:31;font-family:var(--display);font-size:18px;color:#ffd23f;text-shadow:0 2px 0 var(--ink),0 0 8px rgba(0,0,0,.6);animation:chipUp .9s var(--ease-out) forwards}
+@keyframes chipUp{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-46px)}}
+/* level-up e scelte a carte su schermi bassi (iPhone SE): tutto visibile senza scorrere */
+@media (max-height:700px){
+  #ov.lvSheet{gap:6px;padding-top:calc(env(safe-area-inset-top,0px) + 8px);padding-bottom:calc(env(safe-area-inset-bottom,0px) + 8px)}
+  #ov.lvSheet>h2,#ov.lvSheet>h1{font-size:24px;line-height:1.1;margin:0}
+  #ov.lvSheet>p{font-size:12px;margin:0;line-height:1.25}
+  #ov.lvSheet>.b.cardIn{padding:6px 10px;border-width:2px}
+  #ov.lvSheet .cardIco{width:36px;height:36px;font-size:20px;border-radius:10px}
+  #ov.lvSheet .b.cardIn div[style*="font-size:15px"]{font-size:14px!important;line-height:1.15}
+  #ov.lvSheet .b.cardIn div[style*="margin-top:4px"]{margin-top:1px!important;font-size:11px!important}
+  #ov.lvSheet .stars{display:none} /* il livello resta scritto in "Lv.3 → 4" */
+  #ov.lvSheet .b.cardIn div[style*="font-size:11px"]{font-size:10px!important;margin-top:1px!important}
+  #ov.lvSheet .synHint{font-size:10px}
+  #ov.lvSheet>div:last-of-type .b{padding:5px 4px!important;font-size:12px!important;line-height:1.15;min-height:38px;min-width:0!important}
+}
+@media (prefers-reduced-motion:reduce){#ov,#ov *,.confetti i,.heroWin{animation-duration:.01ms!important;animation-iteration-count:1!important;transition:none!important}}
 @keyframes heroWin{0%,100%{transform:translateY(0) scale(1,1)}30%{transform:translateY(-22px) scale(.95,1.06)}55%{transform:translateY(0) scale(1.08,.92)}70%{transform:translateY(-6px) scale(1,1)}}
 .heroWin{width:96px;height:110px;animation:heroWin 1.1s var(--ease-out) infinite;filter:drop-shadow(0 6px 0 rgba(0,0,0,.35))}
 .confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:30}
@@ -4082,6 +4112,7 @@ function drawScreenFX(camX,camY,Z,SCX,SCY){
   const targets=[];
   for(const e of E)if(e.ty==='k'||e.el)targets.push({x:e.x,y:e.y,ico:e.ty==='k'?'💀':'⭐',col:e.ty==='k'?'#e63946':'#ffb703'});
   for(const d of D)if(d.k==='ch'||d.k==='chb')targets.push({x:d.x,y:d.y,ico:'🎁',col:'#ffd23f'});
+  if(gameMode==='wave'&&wavePhase==='fight'){const rest=E.filter(e=>!e.dead&&e.ty!=='t'&&e.ty!=='k'&&!e.el);if(rest.length&&rest.length<=5)for(const e of rest)targets.push({x:e.x,y:e.y,ico:'👀',col:THEME.rar.n})}
   const top=HUD_BOTTOM+56,bot=H-(26+90),lft=26,rgt=W-26;let n=0;
   for(const g of targets){
     const sx=(g.x-camX)*Z+SCX,sy=(g.y-camY)*Z+SCY;
@@ -4410,6 +4441,24 @@ function setPortrait(){
   };
 })();
 
+// ---- Grafica 2.0: interfaccia (layout compatto delle carte, feedback del negozio, frecce in Ondate) ----
+(function(){
+  // carte con icona → layout compatto sugli schermi bassi
+  new MutationObserver(()=>{ov.classList.toggle('lvSheet',!!ov.querySelector(':scope > .b.cardIn .cardIco'))}).observe(ov,{childList:true});
+  // negozio: lampo verde e "−prezzo" se l'acquisto riesce, tremolio se non bastano i formaggi
+  const _shop=shop;shop=function(){const r=_shop.apply(this,arguments);const h=ov.querySelector('h2');if(h)h.classList.add('shopScr');return r};
+  ov.addEventListener('click',e=>{
+    if(!ov.querySelector('h2.shopScr'))return;
+    const b=e.target.closest('.b');if(!b||b.parentElement!==ov&&!b.closest('.shopList,#ov>div'))return;
+    const all=[...ov.querySelectorAll('.b')],idx=all.indexOf(b),ch0=SV.ch,rc=b.getBoundingClientRect();
+    if(idx<0||/Indietro|Back/.test(b.textContent))return;
+    setTimeout(()=>{
+      const nb=[...ov.querySelectorAll('.b')][idx];if(!nb)return;
+      if(SV.ch<ch0){nb.classList.add('bought');const c=document.createElement('div');c.className='fxChip';c.textContent='−'+(ch0-SV.ch)+' 🧀';c.style.left=(rc.left+rc.width/2)+'px';c.style.top=(rc.top+4)+'px';document.body.appendChild(c);setTimeout(()=>c.remove(),950);vib(15)}
+      else if(/🧀/.test(b.textContent)&&!/MAX/.test(b.textContent)&&!b.closest('div[style*="display:flex"]'))nb.classList.add('denied');
+    },0);
+  },true);
+})();
 // ---- Grafica 2.0: comparsa dei nemici, ingresso e fasi dei boss, potere, vittoria (solo effetti visivi) ----
 function gfxEnemyTick(){
   const near2=(Math.max(W,H)*0.75)**2;
